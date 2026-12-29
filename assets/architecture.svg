@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 432" width="980" height="432" role="img" aria-label="Fleet End-to-End Architecture">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#8b949e" />
+    </marker>
+  </defs>
+
+  <rect width="980" height="432" rx="14" fill="#0d1117" />
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" text-anchor="middle">
+    <!-- Top external boxes -->
+    <rect x="36" y="18" width="138" height="44" rx="9" fill="#133a22" stroke="#2ea043" stroke-width="1.5" />
+    <text x="105" y="44" fill="#f0f6fc">Git repo / URL</text>
+
+    <rect x="498" y="18" width="138" height="44" rx="9" fill="#122b49" stroke="#388bfd" stroke-width="1.5" />
+    <text x="567" y="44" fill="#f0f6fc">PyPI / uv index</text>
+
+    <rect x="652" y="18" width="138" height="44" rx="9" fill="#122b49" stroke="#388bfd" stroke-width="1.5" />
+    <text x="721" y="44" fill="#f0f6fc">Docker / gVisor</text>
+
+    <!-- Main pipeline container -->
+    <rect x="18" y="96" width="944" height="236" rx="14" fill="#161b22" stroke="#30363d" stroke-width="1.25" />
+
+    <!-- Top connectors -->
+    <line x1="105" y1="62" x2="105" y2="120" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
+    <line x1="567" y1="64" x2="567" y2="119" stroke="#8b949e" stroke-width="1.4" stroke-dasharray="4 4" marker-start="url(#arr)" marker-end="url(#arr)" />
+    <line x1="721" y1="64" x2="721" y2="119" stroke="#8b949e" stroke-width="1.4" stroke-dasharray="4 4" marker-start="url(#arr)" marker-end="url(#arr)" />
+
+    <!-- Row 1 (Left -> Right): Stages 1, 2, 3 -->
+    <rect x="36" y="122" width="138" height="50" rx="9" fill="#1c2128" stroke="#484f58" stroke-width="1.4" />
+    <text x="105" y="151" fill="#e6edf3">History walk</text>
+
+    <rect x="190" y="122" width="138" height="50" rx="9" fill="#3d2e00" stroke="#d29922" stroke-width="1.5" />
+    <text x="259" y="151" fill="#f0f6fc">Static &amp; AST gate</text>
+
+    <rect x="344" y="122" width="138" height="50" rx="9" fill="#1c2128" stroke="#484f58" stroke-width="1.4" />
+    <text x="413" y="151" fill="#e6edf3">Eras &amp; Python</text>
+
+    <rect x="498" y="122" width="138" height="50" rx="9" fill="#1c2128" stroke="#484f58" stroke-width="1.4" />
+    <text x="567" y="151" fill="#e6edf3">Recipe &amp; memory</text>
+
+    <rect x="652" y="122" width="138" height="50" rx="9" fill="#1c2128" stroke="#484f58" stroke-width="1.4" />
+    <text x="721" y="151" fill="#e6edf3">Sandbox run</text>
+
+    <rect x="806" y="122" width="138" height="50" rx="9" fill="#3d2e00" stroke="#d29922" stroke-width="1.5" />
+    <text x="875" y="151" fill="#f0f6fc">Judge &amp; triage</text>
+
+    <!-- Row 1 horizontal arrows -->
+    <line x1="174" y1="147" x2="188" y2="147" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
+    <line x1="328" y1="147" x2="342" y2="147" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
+    <line x1="482" y1="147" x2="496" y2="147" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
+    <line x1="636" y1="147" x2="650" y2="147" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
+    <line x1="790" y1="147" x2="804" y2="147" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
+
+    <!-- Right turnaround Row 1 -> Row 2 -->
+    <line x1="895" y1="172" x2="895" y2="258" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
+
+    <!-- Loop 1: survivor repeats -->
+    <path d="M 852 172 L 852 202 L 721 202 L 721 174" fill="none" stroke="#8b949e" stroke-width="1.4" marker-end="url(#arr)" />
+    <rect x="742" y="192" width="96" height="18" rx="4" fill="#161b22" />
+    <text x="790" y="205" fill="#8b949e" font-size="11" font-weight="500">survivor repeats</text>
+
+    <!-- Loop 2: retry <= 2 -->
+    <path d="M 413 260 L 413 232 L 567 232 L 567 258" fill="none" stroke="#8b949e" stroke-width="1.4" marker-end="url(#arr)" />
+    <rect x="444" y="222" width="92" height="18" rx="4" fill="#161b22" />
+    <text x="490" y="235" fill="#8b949e" font-size="11" font-weight="500">retry (max 2)</text>
+
+    <!-- Row 2 (Right -> Left): Stages 4 & 5 -->
+    <rect x="806" y="260" width="138" height="50" rx="9" fill="#1c2128" stroke="#484f58" stroke-width="1.4" />
+    <text x="875" y="289" fill="#e6edf3">Build packet</text>
+
+    <rect x="652" y="260" width="138" height="50" rx="9" fill="#1c2128" stroke="#484f58" stroke-width="1.4" />
+    <text x="721" y="289" fill="#e6edf3">Repo tools</text>
+
+    <rect x="498" y="260" width="138" height="50" rx="9" fill="#1c2128" stroke="#484f58" stroke-width="1.4" />
+    <text x="567" y="289" fill="#e6edf3">Review &amp; draft</text>
+
+    <rect x="344" y="260" width="138" height="50" rx="9" fill="#3d2e00" stroke="#d29922" stroke-width="1.5" />
+    <text x="413" y="289" fill="#f0f6fc">check_verdict</text>
+
+    <rect x="190" y="260" width="138" height="50" rx="9" fill="#3d2e00" stroke="#d29922" stroke-width="1.5" />
+    <text x="259" y="289" fill="#f0f6fc">Verdict</text>
+
+    <rect x="36" y="260" width="138" height="50" rx="9" fill="#1c2128" stroke="#484f58" stroke-width="1.4" />
+    <text x="105" y="289" fill="#e6edf3">Dual emitter</text>
+
+    <!-- Row 2 horizontal arrows -->
+    <line x1="806" y1="285" x2="792" y2="285" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
+    <line x1="652" y1="285" x2="638" y2="285" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
+    <line x1="498" y1="285" x2="484" y2="285" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
+    <line x1="344" y1="285" x2="330" y2="285" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
+    <line x1="190" y1="285" x2="176" y2="285" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
+
+    <!-- Bottom output & LLM bar -->
+    <line x1="105" y1="310" x2="105" y2="364" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
+    <line x1="567" y1="334" x2="567" y2="364" stroke="#8b949e" stroke-width="1.4" stroke-dasharray="4 4" marker-start="url(#arr)" marker-end="url(#arr)" />
+
+    <rect x="36" y="366" width="172" height="44" rx="9" fill="#133a22" stroke="#2ea043" stroke-width="1.5" />
+    <text x="122" y="392" fill="#f0f6fc">Harbor + verifiers</text>
+
+    <rect x="234" y="366" width="710" height="44" rx="9" fill="#122b49" stroke="#388bfd" stroke-width="1.5" />
+    <text x="589" y="392" fill="#f0f6fc">AI model (OpenRouter + BudgetTracker)  /  Offline $0 Subagent</text>
+  </g>
+</svg>

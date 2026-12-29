@@ -144,5 +144,5 @@ hooks can change behavior. The scanner never executes the target repository.
 Run Fleet's tests:
 
 ```sh
-pytest fleet/tests
+pytest tests
 ```
