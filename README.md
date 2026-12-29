@@ -58,21 +58,22 @@ See [fleet/README.md](fleet/README.md) for detailed CLI options, graph scanning 
 ```text
 stress_stack/
 ├── README.md                     # this file
-├── fleet/                        # Fleet package + test suite
-│   ├── README.md                 # CLI reference & stage documentation
-│   ├── GRAPH.md                  # symbol graph overview
-│   ├── viewer.html               # 3D force-graph viewer for `fleet scan`
-│   ├── src/fleet/
-│   │   ├── commands.py           # CLI entrypoints (`run`, `filter`, `eras`, `validate`, `review`, `emit`, `scan`, `mine`)
-│   │   ├── pipeline_runner.py    # unified resumable sequential orchestrator
-│   │   ├── setup.py              # deterministic Python recipe builder, RecipeMemory, optional repair
-│   │   ├── validation.py         # Docker/gVisor sandbox runner, judge, cross-era & survivor repeats
-│   │   ├── review.py             # triage, packet builder, review agent loop, check_verdict gate
-│   │   ├── agent.py              # OpenRouter client + BudgetTracker ceiling
-│   │   ├── history/              # filter, patch/content AST screening, eras, 4-tier python_runtime
-│   │   ├── emitter/              # Harbor v1.4 (`harbor.py`) + Prime Intellect (`verifiers.py`)
-│   │   └── graph/                # tree-sitter / AST symbol graph + import bindings
-│   └── tests/                    # unit & integration tests
-├── deep_research/                # prior-art study, papers, and architecture decisions
-└── graph_audit/                  # recorded experiment reports & pipeline status
+├── .gitignore
+└── fleet/                        # Fleet package + test suite
+    ├── README.md                 # CLI reference & stage documentation
+    ├── GRAPH.md                  # symbol graph overview
+    ├── viewer.html               # 3D force-graph viewer for `fleet scan`
+    ├── pyproject.toml
+    ├── src/fleet/
+    │   ├── commands.py           # CLI entrypoints (`run`, `filter`, `eras`, `validate`, `review`, `emit`, `scan`, `mine`)
+    │   ├── pipeline_runner.py    # unified resumable sequential orchestrator
+    │   ├── setup.py              # deterministic Python recipe builder, RecipeMemory, optional repair
+    │   ├── validation.py         # Docker/gVisor sandbox runner, judge, cross-era & survivor repeats
+    │   ├── review.py             # triage, packet builder, review agent loop, check_verdict gate
+    │   ├── agent.py              # OpenRouter client + BudgetTracker ceiling
+    │   ├── runtime_review.py     # runtime-capable probe investigator (source-only commits)
+    │   ├── history/              # filter, patch/content AST screening, eras, 4-tier python_runtime
+    │   ├── emitter/              # Harbor v1.4 (`harbor.py`) + Prime Intellect (`verifiers.py`)
+    │   └── graph/                # tree-sitter / AST symbol graph + import bindings
+    └── tests/                    # unit & integration tests
 ```

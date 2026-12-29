@@ -144,18 +144,5 @@ hooks can change behavior. The scanner never executes the target repository.
 Run Fleet's tests:
 
 ```sh
-fleet/.venv/bin/python -m pytest fleet/tests
+pytest fleet/tests
 ```
-
-Run the repeatable real-repository checks:
-
-```sh
-fleet/.venv/bin/python graph_audit/validate_bindings.py
-```
-
-See [the results](../graph_audit/binding_results/SUMMARY.md). They include source-
-witnessed relationships and graph/span consistency checks. Counts and the small
-set of passing questions are not a broad accuracy benchmark.
-
-Task generation and optional LLM summaries come next, now that Python, Rust
-and JS/TS share one import-use foundation.

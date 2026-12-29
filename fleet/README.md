@@ -1,6 +1,6 @@
 # Fleet
 
-Evidence-first repository-to-task pipeline emitting **Harbor v1.4** and **Prime Intellect `verifiers`** task datasets. See [`../README.md`](../README.md) for the high-level overview and [`../deep_research/notes/decisions.md`](../deep_research/notes/decisions.md) for design notes.
+Evidence-first repository-to-task pipeline emitting **Harbor v1.4** and **Prime Intellect `verifiers`** task datasets. See [`../README.md`](../README.md) for the high-level overview.
 
 ## Install
 

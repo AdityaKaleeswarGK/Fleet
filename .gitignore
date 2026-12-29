@@ -1,7 +1,3 @@
-# vendored reference implementations — re-clone, don't commit
-deep_research/implementations/*
-!deep_research/implementations/.gitkeep
-
 # python
 __pycache__/
 *.py[cod]
@@ -12,59 +8,11 @@ venv/
 .ruff_cache/
 .mypy_cache/
 
-# local run output
+# local run output & scratch clones
 output/
+output-*/
 workspace/
 .fleet/
 .env
 .claude
 .DS_Store
-
-# Local pipeline experiment artifacts; preserve source, prompts and reports.
-/graph_audit/agent_review/*
-!/graph_audit/agent_review/REPORT.md
-!/graph_audit/agent_review/SYSTEM.md
-!/graph_audit/agent_review/expectations.json
-!/graph_audit/agent_review/model.json
-!/graph_audit/agent_review/pilot.py
-!/graph_audit/agent_review/test_pilot.py
-/graph_audit/base_validation/*
-!/graph_audit/base_validation/REPORT.md
-!/graph_audit/base_validation/run.py
-/graph_audit/glom_runtime_v2/*
-!/graph_audit/glom_runtime_v2/SYSTEM.md
-!/graph_audit/glom_runtime_v2/audit.py
-!/graph_audit/glom_runtime_v2/run.py
-!/graph_audit/glom_runtime_v2/summary.json
-/graph_audit/initial_filter/*
-!/graph_audit/initial_filter/REPORT.md
-!/graph_audit/initial_filter/corrected.json
-!/graph_audit/initial_filter/original.json
-!/graph_audit/initial_filter/verify.py
-/graph_audit/pluggy_v1/*
-!/graph_audit/pluggy_v1/REPORT.md
-!/graph_audit/pluggy_v1/REVIEW_PROMPT.md
-!/graph_audit/pluggy_v1/enrich.py
-!/graph_audit/pluggy_v1/filtered.json
-!/graph_audit/pluggy_v1/final_corpus.json
-!/graph_audit/pluggy_v1/finalize.py
-!/graph_audit/pluggy_v1/github_metadata.json
-!/graph_audit/pluggy_v1/recover_reviews.py
-!/graph_audit/pluggy_v1/review_batch.py
-!/graph_audit/pluggy_v1/run_probe.py
-!/graph_audit/pluggy_v1/run_sandboxes.py
-!/graph_audit/pluggy_v1/runtime_decisions.json
-!/graph_audit/pluggy_v1/test_sandboxes.py
-!/graph_audit/pluggy_v1/probes/
-/graph_audit/pluggy_v1/probes/*
-!/graph_audit/pluggy_v1/probes/*.py
-/graph_audit/runtime_agent_v2/*
-!/graph_audit/runtime_agent_v2/REPORT.md
-!/graph_audit/runtime_agent_v2/SYSTEM.md
-!/graph_audit/runtime_agent_v2/run.py
-/graph_audit/runtime_planning/*
-!/graph_audit/runtime_planning/PLAN.md
-/graph_audit/runtime_resolution/*
-!/graph_audit/runtime_resolution/REPORT.md
-!/graph_audit/runtime_resolution/decisions.json
-!/graph_audit/runtime_resolution/verify_execution.py
