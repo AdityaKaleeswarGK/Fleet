@@ -1,6 +1,6 @@
-# Fleet 
+# Fleet
 
-An evidence-first repository-to-task pipeline: point `fleet` at a real Git repository and get back container-verified coding tasks emitted for **Harbor v1.4** and **Prime Intellect `verifiers`** (`prime-rl` / `vf-eval`), with acceptance decided by measured container runs and deterministic audit checks rather than model opinion alone.
+Fleet mines historical commits directly from Git history, builds date-pinned dependency environments, verifies that each commit fixes real failing tests inside isolated containers, and generates leak-checked problem statements. Each accepted task exports with a reproducible Dockerfile, reference patch, hidden test suite, and ready-to-use adapters for [Harbor](https://github.com/harbor-framework/harbor) and [Prime Intellect `verifiers`](https://github.com/PrimeIntellect-ai/verifiers).
 
 ## Layout
 

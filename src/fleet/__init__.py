@@ -1,7 +1,4 @@
-"""Fleet — repo-to-Harbor-task pipeline, successor to stress_stack.
-
-See ../../README.md and ../../../deep_research/notes/decisions.md.
-"""
+"""Fleet — turn real Git repositories into container-verified coding tasks."""
 
 from __future__ import annotations
 

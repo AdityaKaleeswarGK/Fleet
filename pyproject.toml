@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "fleet"
 version = "0.0.0"
-description = "Repo-to-Harbor-task pipeline (successor to stress_stack)"
+description = "Turn real Git repositories into container-verified coding tasks for AI coding agents"
 requires-python = ">=3.12"
 dependencies = [
   "packaging>=24",
