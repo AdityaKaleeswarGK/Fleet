@@ -41,14 +41,55 @@ RECIPE = {"type": "object", "properties": {"image": {"type": "string"},
           "required": ["image", "install_command", "test_paths"], "additionalProperties": False}
 
 
+class BudgetExceeded(RuntimeError):
+    """Raised before an API call would exceed the configured dollar ceiling."""
+
+
+class BudgetTracker:
+    """Hard dollar ceiling shared across one or more OpenRouter calls."""
+
+    def __init__(self, max_spend_usd: float | None = None):
+        if max_spend_usd is not None and max_spend_usd < 0:
+            raise ValueError("max_spend_usd must be non-negative")
+        self.max_spend_usd = max_spend_usd
+        self.spent_usd = 0.0
+        self.calls = 0
+
+    @property
+    def remaining_usd(self) -> float | None:
+        if self.max_spend_usd is None:
+            return None
+        return max(0.0, self.max_spend_usd - self.spent_usd)
+
+    def check_before_call(self) -> None:
+        if self.max_spend_usd is not None and self.spent_usd >= self.max_spend_usd:
+            raise BudgetExceeded(
+                f"OpenRouter budget ceiling reached (${self.spent_usd:.4f} / ${self.max_spend_usd:.4f})"
+            )
+
+    def record(self, usage: dict | None) -> float:
+        self.calls += 1
+        cost = float((usage or {}).get("cost") or 0.0)
+        self.spent_usd += cost
+        return cost
+
+
 class OpenRouter:
-    def __init__(self, model: str, key: str | None = None):
+    def __init__(
+        self,
+        model: str,
+        key: str | None = None,
+        *,
+        max_spend_usd: float | None = None,
+        budget: BudgetTracker | None = None,
+    ):
         self.model = model
         self.key = key or os.environ.get("OPENROUTER_API_KEY")
         if not self.key:
             raise ValueError("Set OPENROUTER_API_KEY in your shell. The key is never stored in Fleet artifacts.")
         if not model:
             raise ValueError("Choose a tool-capable model with --model or OPENROUTER_MODEL.")
+        self.budget = budget if budget is not None else BudgetTracker(max_spend_usd)
 
     # Reasoning models spend hidden tokens before answering; those count
     # against max_tokens and cost output price. "low" keeps some thinking,
@@ -56,6 +97,7 @@ class OpenRouter:
     reasoning: str | None = "low"
 
     def complete(self, messages: list, tools: list, max_tokens: int = 1800) -> dict:
+        self.budget.check_before_call()
         payload = {"model": self.model, "messages": messages, "max_tokens": max_tokens,
                    "usage": {"include": True}}
         if self.reasoning == "none":
@@ -85,6 +127,7 @@ class OpenRouter:
                 raise RuntimeError(f"OpenRouter HTTP {exc.code}; check model, credentials and account balance") from None
         if data.get("error") or not data.get("choices"):
             raise RuntimeError("OpenRouter returned no completion")
+        self.budget.record(data.get("usage"))
         return data
 
 

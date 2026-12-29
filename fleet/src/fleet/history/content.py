@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import re
 import subprocess
+import warnings
 from pathlib import PurePosixPath
 
 from fleet.history.patch import PatchStats
@@ -64,7 +65,9 @@ def python_change_kind(before: str, after: str, path: str) -> str:
         # an executable change. pre-commit.ci commits that only dropped stale
         # `# type: ignore[...]` comments passed this screen for exactly that
         # reason. Type comments are read by type checkers, never at runtime.
-        old, new = (ast.parse(text) for text in (before, after))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", SyntaxWarning)
+            old, new = (ast.parse(text) for text in (before, after))
         if ast.dump(old) == ast.dump(new):
             return "comments_or_formatting_only"
         old, new = (_WithoutDocstrings().visit(tree) for tree in (old, new))

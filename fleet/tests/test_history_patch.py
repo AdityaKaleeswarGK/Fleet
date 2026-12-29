@@ -352,3 +352,38 @@ def test_agent_settings_are_configuration_without_hiding_tool_scripts():
     assert classify_path(".claude/settings.json") == PathKind.CONFIG
     assert classify_path(".claude/settings.local.json") == PathKind.CONFIG
     assert classify_path(".claude/scripts/check.py") == PathKind.SOURCE
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        # Requirements subdirs (e.g. Flask)
+        ("requirements/tests.in", PathKind.CONFIG),
+        ("requirements/tests-min.in", PathKind.CONFIG),
+        ("requirements/docs.in", PathKind.CONFIG),
+        ("requirements-skip/tests-min.in", PathKind.CONFIG),
+        ("reqs/dev.txt", PathKind.CONFIG),
+        # Common Python & repo dotfiles / linters
+        ("ruff.toml", PathKind.CONFIG),
+        (".flake8", PathKind.CONFIG),
+        ("mypy.ini", PathKind.CONFIG),
+        (".gitattributes", PathKind.CONFIG),
+        (".mailmap", PathKind.CONFIG),
+        (".npmrc", PathKind.CONFIG),
+        ("biome.json", PathKind.CONFIG),
+        ("pre-commit.yaml", PathKind.CONFIG),
+        ("zizmor.yml", PathKind.CONFIG),
+        # Docs / repo metadata / brand artwork
+        ("CITATION", PathKind.DOC),
+        ("CITATION.cff", PathKind.DOC),
+        ("artwork/logo-full.svg", PathKind.DOC),
+        # Nested test fixtures (e.g. glom #277) must stay TEST without breaking django/test/
+        ("glom/test/data/test_valid.toml", PathKind.TEST),
+        ("glom/test/data/sample.yaml", PathKind.TEST),
+        ("pkg/testing/fixtures/case.json", PathKind.TEST),
+        ("django/test/client.py", PathKind.SOURCE),
+        ("lib/sqlalchemy/testing/fixtures.py", PathKind.SOURCE),
+    ],
+)
+def test_real_repo_config_metadata_and_test_fixture_classification(path: str, expected: PathKind) -> None:
+    assert classify_path(path) is expected

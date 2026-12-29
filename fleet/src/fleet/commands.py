@@ -17,6 +17,7 @@ from fleet.history.commits import CommitFilter, build_database
 from fleet.history.eras import assign as assign_eras, summarise as summarise_eras
 from fleet.history.filtering import filter_history
 from fleet.history.window import GitRepo, parse_since
+from fleet.pipeline_runner import DEFAULT_MODEL, emit_workspace, review_workspace, run_pipeline
 from fleet.validation import validate
 from fleet.workspace import prepare, repository_name, resolve_ref, write_json
 
@@ -271,6 +272,133 @@ def filter_command(repo, repo_path, work_dir, out, ref, since, until,
         raise click.ClickException(str(exc)) from exc
 
 
+@click.command("review")
+@click.argument("directory", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--repo-path", type=click.Path(exists=True, file_okay=False, path_type=Path), help="Override repository clone path.")
+@click.option("--model", default=None, help=f"OpenRouter model ID (default: {DEFAULT_MODEL}).")
+@click.option("--max-spend-usd", type=float, default=1.0, show_default=True, help="Hard OpenRouter dollar cap.")
+@click.option("--dump-packets", is_flag=True, help="Write review packets to disk without calling any model ($0).")
+@click.option("--import-verdicts", type=click.Path(exists=True, file_okay=False, path_type=Path),
+              help="Validate externally authored verdict JSON files through check_verdict ($0).")
+@click.option("--force", is_flag=True, help="Re-review candidates that already have review.json.")
+def review_command(directory, repo_path, model, max_spend_usd, dump_packets, import_verdicts, force):
+    """Run post-sandbox triage, leak-checked review, and problem statement authoring."""
+    try:
+        chosen_model = model_name(model) or DEFAULT_MODEL
+        summary = review_workspace(
+            directory.resolve(),
+            root=repo_path.resolve() if repo_path else None,
+            model=chosen_model,
+            max_spend_usd=max_spend_usd,
+            dump_packets_only=dump_packets,
+            import_verdicts_dir=import_verdicts.resolve() if import_verdicts else None,
+            force=force,
+            progress=progress,
+        )
+        counts = summary["counts"]
+        progress(
+            f"Review ({summary['mode']}): packets={counts['packets_written']}, "
+            f"reviewed={counts['reviewed']} (keep={counts['kept']}, drop={counts['dropped']}), "
+            f"checks_failed={counts['checks_failed']}, cost=${summary['total_cost_usd']:.4f}"
+        )
+    except (ValueError, RuntimeError, OSError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+
+@click.command("emit")
+@click.argument("directory", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--out", "-o", type=click.Path(path_type=Path), required=True, help="Destination folder for Harbor v1.4 + verifiers tasks.")
+@click.option("--repo-path", type=click.Path(exists=True, file_okay=False, path_type=Path), help="Override repository clone path.")
+@click.option("--no-archive", is_flag=True, help="Skip writing environment/repo.tar.gz snapshots.")
+def emit_command(directory, out, repo_path, no_archive):
+    """Emit reviewed kept candidates as Harbor v1.4 + Prime Intellect verifiers tasks."""
+    try:
+        summary = emit_workspace(
+            directory.resolve(),
+            out.resolve(),
+            root=repo_path.resolve() if repo_path else None,
+            include_repo_archive=not no_archive,
+            progress=progress,
+        )
+        progress(f"Emitted {summary['emitted_count']} task(s) -> {summary['out_dir']}")
+        progress(f"Manifest: {summary['manifest']}")
+        progress(f"Prime Intellect verifiers adapter: {summary['verifiers_env']}")
+    except (ValueError, RuntimeError, OSError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+
+@click.command("run")
+@click.argument("repo")
+@click.option("--repo-path", type=click.Path(exists=True, file_okay=False, path_type=Path), help="Reuse a matching local clone.")
+@click.option("--work-dir", type=click.Path(path_type=Path), help="Default: .fleet/OWNER--REPO in the current folder.")
+@click.option("--out", "-o", type=click.Path(path_type=Path), help="Output folder for Harbor v1.4 + verifiers tasks.")
+@click.option("--ref", default="HEAD", show_default=True)
+@click.option("--since", help="Optional history bound: 6mo, 90d or ISO date.")
+@click.option("--until", help="Optional upper history bound.")
+@click.option("--max-commits", type=click.IntRange(min=1), default=200, show_default=True)
+@click.option("--max-changes", type=click.IntRange(min=1), default=100, show_default=True)
+@click.option("--limit", type=click.IntRange(1, 200), default=25, show_default=True)
+@click.option("--max-source-files", type=click.IntRange(min=1), default=None)
+@click.option("--screen-repeats", type=click.IntRange(1, 10), default=1, show_default=True,
+              help="Initial screening runs per state.")
+@click.option("--survivor-repeats", type=click.IntRange(1, 10), default=2, show_default=True,
+              help="Total paired runs for survivors (customizable; 1 disables extra survivor runs).")
+@click.option("--base-run", is_flag=True, help="Also run base commit with its own tests.")
+@click.option("--hunk-probes", is_flag=True, help="Revert each source hunk of passing candidates.")
+@click.option("--recipe", type=click.Path(exists=True, dir_okay=False, path_type=Path), help="Optional manual recipe JSON override.")
+@click.option("--no-uv", is_flag=True, help="Use pip instead of uv inside era images.")
+@click.option("--skip-validate", is_flag=True, help="Skip Docker validation (reuse existing validation.json files).")
+@click.option("--dump-review-packets", is_flag=True, help="Export review packets without calling OpenRouter ($0).")
+@click.option("--import-verdicts", type=click.Path(exists=True, file_okay=False, path_type=Path),
+              help="Import external verdict JSON files and emit tasks without calling OpenRouter ($0).")
+@click.option("--model", default=None, help=f"OpenRouter model ID (default: {DEFAULT_MODEL}).")
+@click.option("--max-spend-usd", type=float, default=1.0, show_default=True, help="Hard OpenRouter dollar cap.")
+@click.option("--force", is_flag=True, help="Re-run cached validations/reviews.")
+def run_command(repo, repo_path, work_dir, out, ref, since, until, max_commits, max_changes,
+                limit, max_source_files, screen_repeats, survivor_repeats, base_run, hunk_probes,
+                recipe, no_uv, skip_validate, dump_review_packets, import_verdicts, model,
+                max_spend_usd, force):
+    """Run Fleet end-to-end: filter -> eras -> setup -> validate -> review -> Harbor/verifiers emit."""
+    try:
+        repo = repository_name(repo)
+        directory = (work_dir or Path.cwd() / ".fleet" / repo.replace("/", "--")).resolve()
+        root = prepare(repo, directory, repo_path)
+        sha = resolve_ref(root, ref)
+        manual = json.loads(recipe.read_text(encoding="utf-8")) if recipe else None
+        chosen_model = model_name(model) or DEFAULT_MODEL
+        summary = run_pipeline(
+            repo,
+            root,
+            directory,
+            out_dir=out.resolve() if out else None,
+            ref=sha,
+            since=since,
+            until=until,
+            max_commits=max_commits,
+            max_changes=max_changes,
+            limit=limit,
+            max_source_files=max_source_files,
+            screen_repeats=screen_repeats,
+            survivor_repeats=survivor_repeats,
+            base_run=base_run,
+            hunk_probes=hunk_probes,
+            manual_recipe=manual,
+            use_uv=not no_uv,
+            skip_validate=skip_validate,
+            dump_review_packets=dump_review_packets,
+            import_verdicts_dir=import_verdicts.resolve() if import_verdicts else None,
+            model=chosen_model,
+            max_spend_usd=max_spend_usd,
+            force=force,
+            progress=progress,
+        )
+        emitted = (summary.get("emission") or {}).get("emitted_count", 0)
+        progress(f"Done: {summary['eras_count']} era(s), {emitted} task(s) emitted. Summary: {directory / 'run_summary.json'}")
+    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
+        raise click.ClickException(str(exc)) from exc
+
+
 def register_commands(app):
-    for command in (mine, filter_command, agent_command, validate_command, eras_command, configure, doctor):
+    for command in (run_command, mine, filter_command, eras_command, validate_command,
+                    review_command, emit_command, agent_command, configure, doctor):
         app.add_command(command)

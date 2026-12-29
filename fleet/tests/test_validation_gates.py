@@ -262,3 +262,109 @@ def test_patches_apply_to_a_checkout_inside_another_repository(tmp_path):
     assert (checkout / "mod.py").read_text() == "x = 2\n"
     _apply(checkout, patch, reverse=True)
     assert (checkout / "mod.py").read_text() == "x = 1\n"
+
+
+def test_survivor_repeats_runs_extra_repeats_only_for_survivors(tmp_path, monkeypatch):
+    repo, candidate = candidate_repo(tmp_path)
+    docker = FakeDocker()
+    monkeypatch.setattr(validation, "run", docker)
+    recipe = {"image": "python:3.12-slim", "install_command": "pip install .", "test_paths": ["tests"]}
+    result = validation.validate(candidate, repo, tmp_path / "out", recipe, repeats=1, survivor_repeats=3)
+    assert result["status"] == "verified_checks"
+    assert [r["state"] for r in result["runs"]] == [
+        "before-1", "after-1", "before-2", "after-2", "before-3", "after-3"
+    ]
+    assert result["checks"]["survivor_repeats"] == 3
+
+
+def test_cross_era_runs_before_in_base_era_and_after_in_fixed_era(tmp_path, monkeypatch):
+    from fleet.history.eras import assign
+
+    repo = init_repo(tmp_path / "cross")
+    commit(repo, "requirements.txt", "attrs==21.0\n", "deps1", date="2024-01-01T00:00:00Z")
+    commit(repo, "tests/test_guard.py", "def test_guard(): pass\n", "guard", date="2024-01-01T01:00:00Z")
+    base = commit(repo, "src/pkg/calc.py", BUGGY, "base", date="2024-01-02T00:00:00Z")
+    (repo / "requirements.txt").write_text("attrs==23.0\ntomli==2.0\n")
+    (repo / "tests/test_calc.py").write_text("def test_add(): pass\n")
+    git(repo, "add", "requirements.txt", "tests/test_calc.py")
+    fixed = commit(repo, "src/pkg/calc.py", FIXED, "fix + deps", date="2024-01-03T00:00:00Z")
+
+    eras = assign(repo, [base, fixed], resolve_python=False)
+    assert eras[base]["key"] != eras[fixed]["key"]
+    candidate = {
+        "id": fixed, "repo": "owner/cross", "base_sha": base, "fixed_sha": fixed,
+        "status": "commit_only", "issues": [],
+        "patch": {"files": [{"path": "src/pkg/calc.py"}, {"path": "tests/test_calc.py"}, {"path": "requirements.txt"}]},
+    }
+    docker = FakeDocker()
+    monkeypatch.setattr(validation, "run", docker)
+    recipe = {"image": "python:3.12-slim", "install_command": "pip install -r requirements.txt",
+              "test_paths": ["tests/test_calc.py", "tests/test_guard.py"]}
+    result = validation.validate(
+        candidate, repo, tmp_path / "out", recipe, era=eras[base], fixed_era=eras[fixed],
+        require_issue=False,
+    )
+    assert result["status"] == "verified_checks", result["errors"]
+    assert result["environment_changed"] is True
+    assert "environment_changed" in result["labels"]
+    assert len(docker.dockerfiles) == 2
+    assert (tmp_path / "out" / "Dockerfile").is_file()
+    assert (tmp_path / "out" / "Dockerfile.fixed").is_file()
+
+
+def test_missing_interface_feature_and_new_test_file_with_html_template(tmp_path, monkeypatch):
+    repo = init_repo(tmp_path / "feat")
+    base = commit(repo, "src/pkg/app.py", "def old(): return 1\n", "base", date="2024-01-01T00:00:00Z")
+    (repo / "src/pkg/template.html").write_text("<h1>ok</h1>\n")
+    (repo / "tests").mkdir()
+    (repo / "tests/test_new_feature.py").write_text("from pkg.app import new_fn\ndef test_new(): assert new_fn() == 2\n")
+    git(repo, "add", "src/pkg/template.html", "tests/test_new_feature.py")
+    fixed = commit(repo, "src/pkg/app.py", "def old(): return 1\ndef new_fn(): return 2\n", "feat", date="2024-01-02T00:00:00Z")
+
+    candidate = {
+        "id": fixed, "repo": "owner/feat", "base_sha": base, "fixed_sha": fixed,
+        "status": "commit_only", "issues": [],
+        "patch": {"files": [
+            {"path": "src/pkg/app.py"},
+            {"path": "src/pkg/template.html"},
+            {"path": "tests/test_new_feature.py"},
+        ]},
+    }
+    docker = FakeDocker()
+
+    def feat_container(args):
+        mounts = dict(m.split(",dst=")[::-1] for m in (a.removeprefix("type=bind,src=") for a in args if a.startswith("type=bind")))
+        checkout, results = Path(mounts["/workspace"]), Path(mounts["/results"])
+        has_new = "def new_fn" in (checkout / "src/pkg/app.py").read_text()
+        if not has_new:
+            xml = '<testsuite><testcase classname="tests.test_new_feature" name=""><error message="collection failure">ImportError: cannot import name \'new_fn\'</error></testcase></testsuite>'
+            (results / "junit.xml").write_text(xml)
+            return SimpleNamespace(returncode=1, stdout=b"", stderr=b"")
+        xml = '<testsuite><testcase classname="tests.test_new_feature" name="test_new"/></testsuite>'
+        (results / "junit.xml").write_text(xml)
+        return SimpleNamespace(returncode=0, stdout=b"", stderr=b"")
+
+    docker.container = feat_container
+    monkeypatch.setattr(validation, "run", docker)
+    recipe = {"image": "python:3.12-slim", "install_command": "pip install pytest", "test_paths": ["tests/test_new_feature.py"]}
+    result = validation.validate(
+        candidate, repo, tmp_path / "out", recipe, require_issue=False, allow_missing_interface=True,
+    )
+    assert result["status"] == "verified_checks", result["errors"]
+    assert "missing_interface_f2p" in result["labels"]
+    assert result["missing_interface_f2p"] == ["tests.test_new_feature::test_new"]
+
+
+def test_ensure_scm_version_file_creates_stub_only_when_absent(tmp_path):
+    checkout = tmp_path / "repo"
+    (checkout / "src/demo").mkdir(parents=True)
+    (checkout / "pyproject.toml").write_text(
+        '[tool.setuptools_scm]\nwrite_to = "src/demo/_version.py"\n'
+    )
+    created = validation.ensure_scm_version_file(checkout)
+    assert created == checkout / "src/demo/_version.py"
+    assert 'version = __version__ = "0.0.0"' in created.read_text()
+    # Second call does not overwrite an existing version module.
+    created.write_text('__version__ = "9.9.9"\n')
+    assert validation.ensure_scm_version_file(checkout) is None
+    assert created.read_text() == '__version__ = "9.9.9"\n'

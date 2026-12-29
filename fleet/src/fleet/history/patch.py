@@ -53,7 +53,8 @@ class PathKind(StrEnum):
 # tests, because both contain "testing".
 # `testdata` is Go's fixture directory: `go build` ignores it by rule.
 _TEST_DIRS = frozenset({"test", "tests", "testing", "spec", "specs", "e2e", "__tests__", "it", "testdata"})
-_DOC_DIRS = frozenset({"doc", "docs", "documentation", "example", "examples", "sample", "samples"})
+_TEST_FIXTURE_DIRS = frozenset({"data", "fixture", "fixtures", "golden", "snapshots"})
+_DOC_DIRS = frozenset({"doc", "docs", "documentation", "example", "examples", "sample", "samples", "artwork"})
 # Prose, plus translation catalogues: `.po`/`.pot`/`.mo` are data a
 # translation service regenerates. Django's "Updated translations from
 # Transifex" touched 108 of them and counted as a 108-file source change.
@@ -63,15 +64,22 @@ _DOC_SUFFIXES = (".md", ".rst", ".txt", ".adoc", ".po", ".pot", ".mo")
 # numpy/testing/, lib/sqlalchemy/testing/. Plural `tests/` stays a suite.
 _LIBRARY_TEST_DIRS = frozenset({"test", "testing"})
 _CONFIG_DIRS = frozenset({".github", ".circleci", ".gitlab", "ci", ".devcontainer"})
+_REQUIREMENTS_DIRS = frozenset({"requirements", "reqs"})
 _CONFIG_NAMES = frozenset(
     {
         "setup.py", "setup.cfg", "pyproject.toml", "requirements.txt", "uv.lock",
-        "poetry.lock", "package.json", "package-lock.json", "yarn.lock",
+        "poetry.lock", "pdm.lock", "pipfile", "pipfile.lock", "pylock.toml", "uv.toml",
+        "package.json", "package-lock.json", "yarn.lock", "pnpm-lock.yaml",
         "go.mod", "go.sum", "cargo.toml", "cargo.lock", "makefile", "dockerfile",
-        "tox.ini", ".pre-commit-config.yaml", ".gitignore", ".editorconfig",
+        "tox.ini", ".pre-commit-config.yaml", ".pre-commit-config.yml", "pre-commit.yaml",
+        ".gitignore", ".gitattributes", ".gitmodules", ".mailmap", ".editorconfig",
+        ".dockerignore", ".python-version", ".nvmrc", ".npmrc",
+        ".flake8", ".ruff.toml", "ruff.toml", "mypy.ini", ".mypy.ini",
+        ".pylintrc", "pylintrc", "pyrightconfig.json", "biome.json", ".isort.cfg",
+        ".yamllint", ".yamllint.yml", ".yamllint.yaml", "bandit.yaml", "bandit.yml", "zizmor.yml",
         "codecov.yml", ".codecov.yml", "codecov.yaml", "pytest.ini", "requirements.in",
         "manifest.in", ".coveragerc", ".tox-coveragerc", ".readthedocs.yml", ".readthedocs.yaml",
-        ".travis.yml", ".travis.yaml",
+        ".travis.yml", ".travis.yaml", "renovate.json",
         # C and C++ build systems and package managers. `CMakeLists.txt` ends
         # in `.txt` and was filed as documentation; `conanfile.py` and
         # `.cmake` modules were filed as source.
@@ -94,6 +102,10 @@ _TEST_BASENAME_RE = re.compile(
 )
 
 
+def _is_requirements_dir(part: str) -> bool:
+    return part in _REQUIREMENTS_DIRS or part.startswith(("requirements-", "requirements_"))
+
+
 def classify_path(path: str) -> PathKind:
     """Which bucket a repository-relative path belongs to.
 
@@ -108,7 +120,10 @@ def classify_path(path: str) -> PathKind:
         return PathKind.SOURCE
     basename = parts[-1]
     directories = parts[:-1]
-    if basename in {"license", "licence", "copying", "notice", "authors", "readme", "changelog"}:
+    if basename in {
+        "license", "licence", "copying", "notice", "authors", "readme", "changelog",
+        "citation", "citation.cff", "contributing", "security", "code_of_conduct", "maintainers",
+    }:
         return PathKind.DOC
 
     # Docs first: a file under docs/ is never a test, whatever it is called.
@@ -122,6 +137,8 @@ def classify_path(path: str) -> PathKind:
         return PathKind.CONFIG
     if any(part in _CONFIG_DIRS for part in directories):
         return PathKind.CONFIG
+    if any(_is_requirements_dir(part) for part in directories) and basename.endswith((".txt", ".in")):
+        return PathKind.CONFIG
     if basename in _CONFIG_NAMES or _REQUIREMENTS_NAME_RE.fullmatch(basename) or basename.endswith(_CONFIG_SUFFIXES):
         return PathKind.CONFIG
     if basename.endswith(_DOC_SUFFIXES):
@@ -132,11 +149,17 @@ def classify_path(path: str) -> PathKind:
         # A root-level suite (`tests/`, `testing/`, `src/tests/`) is tests.
         # A singular `test`/`testing` *inside* a package is a library's
         # testing toolkit — `django/test/client.py` is the test client Django
-        # ships — unless the file itself is named like a test. Treating it as
-        # tests dropped four real Django fixes as "no source change".
+        # ships — unless the file itself is named like a test or sits under a
+        # test-fixture folder (`glom/test/data/test_valid.toml`).
         nested = first > (1 if directories[0] in {"src", "lib"} else 0)
-        if (nested and all(directories[i] in _LIBRARY_TEST_DIRS for i in test_dirs)
-                and not _TEST_BASENAME_RE.match(basename)):
+        under_fixture_dir = any(part in _TEST_FIXTURE_DIRS for part in directories[first + 1 :])
+        if (
+            nested
+            and all(directories[i] in _LIBRARY_TEST_DIRS for i in test_dirs)
+            and not under_fixture_dir
+            and not basename.startswith("test_")
+            and not _TEST_BASENAME_RE.match(basename)
+        ):
             return PathKind.SOURCE
         return PathKind.TEST
     if _TEST_BASENAME_RE.match(basename):

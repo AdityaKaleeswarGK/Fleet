@@ -170,3 +170,73 @@ def test_cache_marks_the_fixed_prefix_only_when_asked(change, tmp_path):
         marked = [m for m in first if isinstance(m["content"], list) and any("cache_control" in p for p in m["content"])]
         assert len(marked) == (2 if cache else 0)
         assert first[0]["role"] == "system"
+
+
+def test_budget_tracker_blocks_when_ceiling_is_reached():
+    from fleet.agent import BudgetExceeded, BudgetTracker
+
+    budget = BudgetTracker(max_spend_usd=0.01)
+    budget.check_before_call()
+    budget.record({"cost": 0.006})
+    assert budget.remaining_usd == pytest.approx(0.004)
+    budget.record({"cost": 0.005})
+    with pytest.raises(BudgetExceeded):
+        budget.check_before_call()
+
+
+def test_class_scoped_definitions_cli_flags_and_tighter_leak_checks(change, tmp_path):
+    root, candidate, validation, evidence = change
+    _, facts = review.build_packet(candidate, validation, root, evidence)
+    facts["code_facts"] = review.code_facts(root, candidate["base_sha"], candidate["fixed_sha"], facts["source"], facts["test_diff"])
+    # Source filename and edit phrasing are caught.
+    bad = _verdict(statement=_verdict()["statement"] + " This should be added to thing.py because tests are failing.")
+    problems = review.check_verdict(bad, facts)
+    assert any("changed source files" in p for p in problems)
+    assert any("edit/test language" in p for p in problems)
+
+    # Class-scoped method creation (e.g. Partial.__repr__ when Other already had __repr__).
+    before = "class Other:\n    def __repr__(self): return 'o'\nclass Partial:\n    pass\n"
+    after = "class Other:\n    def __repr__(self): return 'o'\nclass Partial:\n    def __repr__(self): return 'p'\n"
+    diff_defs = review._definitions(after) - review._definitions(before)
+    assert "Partial.__repr__" in diff_defs
+
+
+def test_export_packet_and_apply_external_verdict(change, tmp_path):
+    root, candidate, validation, evidence = change
+    knowledge = review.Knowledge(root, tmp_path / "cache")
+    summary = knowledge.summary(candidate["base_sha"])
+    out_file = tmp_path / "packet.json"
+    bundle = review.export_review_packet(candidate, validation, root, evidence, knowledge, summary, out_file)
+    assert out_file.is_file()
+    assert bundle["candidate_id"] == candidate["id"]
+    record = review.apply_external_verdict(candidate, validation, root, evidence, _verdict())
+    assert record["status"] == "reviewed"
+    assert record["usage"]["cost"] == 0.0
+
+
+def test_build_packet_surfaces_collection_errors_and_mutes_syntax_warning(change, tmp_path):
+    import warnings
+
+    root, candidate, validation, evidence = change
+    # Simulate a missing_interface_f2p run where before-1 had a module-level ImportError
+    (evidence / "before-1" / "junit.xml").write_text(
+        '<testsuite><testcase classname="" name="tests.test_new">'
+        '<error message="collection failure">E   ImportError: cannot import name \'NewApi\'</error>'
+        "</testcase></testsuite>"
+    )
+    mi_val = {
+        "fail_to_pass": [],
+        "missing_interface_f2p": ["tests.test_new::test_a"],
+        "pass_to_pass": [],
+        "labels": ["absent_before"],
+    }
+    packet, _ = review.build_packet(candidate, mi_val, root, evidence)
+    assert len(packet["sandbox"]["collection_errors"]) == 1
+    assert "ImportError" in packet["sandbox"]["collection_errors"][0]["error_lines"][0]
+
+    # Legacy Python 3.7 invalid escape sequences should not emit SyntaxWarning.
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        defs = review._definitions('def f():\n    return "\\ "\n')
+    assert "f" in defs
+    assert not [w for w in caught if issubclass(w.category, SyntaxWarning)]

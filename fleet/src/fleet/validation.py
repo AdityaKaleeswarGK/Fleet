@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import tomllib
 import uuid
 import xml.etree.ElementTree as ET
 from datetime import UTC, datetime
@@ -58,6 +59,7 @@ def junit(path: Path) -> dict[str, str]:
 
 
 _LOAD_ERRORS = ("ImportError", "ModuleNotFoundError", "SyntaxError", "IndentationError")
+_MISSING_INTERFACE_ERRORS = ("ImportError", "ModuleNotFoundError", "AttributeError", "NameError")
 
 
 def failure_kinds(path: Path) -> dict[str, str]:
@@ -72,6 +74,8 @@ def failure_kinds(path: Path) -> dict[str, str]:
     for case in ET.parse(path).iter("testcase"):
         node = case.find("failure")
         if node is None:
+            node = case.find("error")
+        if node is None:
             continue
         text = (node.get("message") or "") + "\n" + (node.text or "")
         head = text.strip().split(":", 1)[0].rsplit(".", 1)[-1].strip()
@@ -83,6 +87,57 @@ def failure_kinds(path: Path) -> dict[str, str]:
             kind = "exception"
         kinds[f"{case.get('classname', '')}::{case.get('name', '')}"] = kind
     return kinds
+
+
+def has_missing_interface_collection_error(path: Path) -> bool:
+    """True when JUnit error nodes indicate missing-symbol import/name errors (not broken env)."""
+    if not path.is_file():
+        return False
+    saw_error = False
+    for case in ET.parse(path).iter("testcase"):
+        node = case.find("error")
+        if node is None:
+            continue
+        saw_error = True
+        text = (node.get("message") or "") + "\n" + (node.text or "")
+        if not any(err in text for err in _MISSING_INTERFACE_ERRORS):
+            return False
+    return saw_error
+
+
+def ensure_scm_version_file(checkout: Path) -> Path | None:
+    """Create a deterministic VCS version stub when pyproject.toml declares a gitignored write_to module.
+
+    Repos using setuptools_scm (`write_to` / `version_file`) or hatch-vcs (`version-file`)
+    omit the generated `_version.py` from git, so a read-only `git archive` checkout crashes
+    on `import <pkg>` unless that file exists. Only writes when the file is absent.
+    """
+    pyproject = checkout / "pyproject.toml"
+    if not pyproject.is_file():
+        return None
+    try:
+        data = tomllib.loads(pyproject.read_text(encoding="utf-8", errors="replace"))
+    except (ValueError, OSError):
+        return None
+    tool = data.get("tool") or {}
+    scm = tool.get("setuptools_scm") or {}
+    hatch_vcs = ((tool.get("hatch") or {}).get("build") or {}).get("hooks", {}).get("vcs") or {}
+    rel = scm.get("write_to") or scm.get("version_file") or hatch_vcs.get("version-file")
+    if not isinstance(rel, str) or not rel.endswith(".py"):
+        return None
+    rel_path = Path(rel)
+    if rel_path.is_absolute() or ".." in rel_path.parts:
+        return None
+    target = checkout / rel_path
+    if target.exists():
+        return None
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(
+        'version = __version__ = "0.0.0"\n'
+        "version_tuple = __version_tuple__ = (0, 0, 0)\n",
+        encoding="utf-8",
+    )
+    return target
 
 
 def source_roots(checkout: Path) -> list[str]:
@@ -273,7 +328,7 @@ def work_directory(out: Path):
 
 
 def _execute(state: str, checkout: Path, evidence: Path, image_id: str, paths: list[str],
-             timeout: int, runtime: str = "runc") -> dict:
+             timeout: int, runtime: str = "runc", env_vars: dict[str, str] | None = None) -> dict:
     """One sandboxed pytest run. Infrastructure failures raise; test failures do not."""
     evidence.mkdir(parents=True, exist_ok=True)
     # Colima's file sharing shows host folders to the VM as root-owned 0755.
@@ -285,13 +340,16 @@ def _execute(state: str, checkout: Path, evidence: Path, image_id: str, paths: l
     # Never reuse a JUnit file left by a previous attempt.
     (evidence / "junit.xml").unlink(missing_ok=True)
     name = f"fleet-{uuid.uuid4().hex[:16]}"
+    extra_env = []
+    for k, v in sorted((env_vars or {}).items()):
+        extra_env += ["--env", f"{k}={v}"]
     # --init reaps test subprocesses (zombies count against the PID ceiling);
     # --memory-swap equal to --memory disables swap, so 2g means 2g on every
     # host rather than 4g where swap exists.
     args = ["docker", "run", "--rm", "--init", f"--runtime={runtime}", "--name", name, "--network=none", "--cap-drop=ALL",
             "--security-opt=no-new-privileges", "--memory=2g", "--memory-swap=2g", "--cpus=2", "--pids-limit=256",
             "--read-only", "--tmpfs", "/tmp:rw,nosuid,size=512m", "--user", f"{os.getuid()}:{os.getgid()}",
-            "--env", "PYTHONPATH=" + ":".join(source_roots(checkout)),
+            "--env", "PYTHONPATH=" + ":".join(source_roots(checkout)), *extra_env,
             "--mount", f"type=bind,src={checkout},dst=/workspace",
             "--mount", f"type=bind,src={evidence.resolve()},dst=/results",
             "--workdir", "/workspace", "--entrypoint", "python", image_id,
@@ -364,87 +422,153 @@ def probe_hunks(hunks: list[dict], fail_to_pass: list[str], execute) -> dict:
             "survived": survived, "not_probed": max(0, len(hunks) - MAX_HUNK_PROBES)}
 
 
+def _prepare_era_image(
+    repo: str,
+    root: Path,
+    era: dict,
+    recipe: dict,
+    out: Path,
+    work: Path,
+    *,
+    label: str = "base",
+) -> dict:
+    """Pull base image and build/reuse the cached era environment image."""
+    image = recipe.get("image", "")
+    install = recipe.get("install_command", "")
+    pin = recipe.get("pin_index_date", True)
+    env_vars = recipe.get("env_vars") or {}
+    if not isinstance(image, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_./:@-]+", image):
+        raise ValueError("Recipe needs a Docker image reference")
+    if not isinstance(install, str) or not install.strip() or len(install) > 4000:
+        raise ValueError("Recipe needs a bounded installation command")
+    if type(pin) is not bool:
+        raise ValueError("pin_index_date must be true or false")
+    if not isinstance(env_vars, dict) or any(not isinstance(k, str) or not isinstance(v, str) for k, v in env_vars.items()):
+        raise ValueError("env_vars must be a string-to-string mapping")
+
+    image_check = run(["docker", "image", "inspect", image], timeout=30)
+    if image_check.returncode:
+        pulled = run(["docker", "pull", image], timeout=600)
+        pull_log = out / ("pull.log" if label == "base" else f"pull-{label}.log")
+        pull_log.write_bytes(pulled.stdout + pulled.stderr)
+        if pulled.returncode:
+            raise ValueError(f"Docker base image pull failed; see {pull_log.name}")
+        image_check = run(["docker", "image", "inspect", image], timeout=30)
+    image_data = json.loads(image_check.stdout)[0]
+    pinned = (image_data.get("RepoDigests") or [image_data["Id"]])[0]
+    cutoff = era["cutoff"] if pin else None
+    prefix_vars = []
+    if cutoff:
+        prefix_vars += [f"UV_EXCLUDE_NEWER={cutoff}", f"PIP_UPLOADED_PRIOR_TO={cutoff}"]
+    for k, v in sorted(env_vars.items()):
+        prefix_vars.append(f"{k}={v}")
+    install_prefix = ["/usr/bin/env", *prefix_vars] if prefix_vars else []
+
+    key = hashlib.sha256(
+        json.dumps([repo, era["key"], pinned, install, cutoff, sorted(env_vars.items()), "validator-v4"], sort_keys=True).encode()
+    ).hexdigest()[:24]
+    tag = f"fleet-validation:{key}"
+    dockerfile = "\n".join([
+        f"FROM {pinned}",
+        "WORKDIR /workspace",
+        "COPY build/ /workspace/",
+        "RUN " + json.dumps([*install_prefix, "/bin/sh", "-lc", install]),
+        "ENV HOME=/tmp",
+    ]) + "\n"
+    df_path = out / ("Dockerfile" if label == "base" else f"Dockerfile.{label}")
+    df_path.write_text(dockerfile)
+    cached = run(["docker", "image", "inspect", tag], timeout=30)
+    cache_hit = cached.returncode == 0
+    if cached.returncode:
+        context = work / f"context-{label}"
+        snapshot(root, era["representative"], context / "build")
+        (context / "Dockerfile").write_text(dockerfile)
+        built = run(["docker", "build", "--tag", tag, str(context)], timeout=900)
+        build_log = out / ("build.log" if label == "base" else f"build-{label}.log")
+        build_log.write_bytes(built.stdout + built.stderr)
+        if built.returncode:
+            raise ValueError(f"Environment build failed; see {build_log.name}")
+    identity = run(["docker", "image", "inspect", tag, "--format", "{{.Id}}"], timeout=30)
+    if identity.returncode:
+        raise ValueError("Cannot identify built environment")
+    return {
+        "base_image_id": image_data["Id"],
+        "base_image_reference": pinned,
+        "environment_image_id": identity.stdout.decode().strip(),
+        "environment_cache_hit": cache_hit,
+        "index_cutoff": cutoff,
+        "tag": tag,
+        "dockerfile": dockerfile,
+        "env_vars": env_vars,
+    }
+
+
 def validate(candidate: dict, root: Path, out: Path, recipe: dict, *, timeout: int = 600,
-             repeats: int = DEFAULT_REPEATS, base_run: bool = False, hunk_probes: bool = False,
-             era: dict | None = None, require_issue: bool = True, progress=None) -> dict:
+             repeats: int = DEFAULT_REPEATS, survivor_repeats: int = 0, base_run: bool = False,
+             hunk_probes: bool = False, era: dict | None = None, fixed_era: dict | None = None,
+             fixed_recipe: dict | None = None, allow_missing_interface: bool = False,
+             require_issue: bool = True, progress=None) -> dict:
     """The no-op (before) and oracle (after) states, `repeats` times each.
 
     `require_issue=False` validates commit-only candidates (no linked closed
     issue); the problem statement then has to come from the review stage.
 
-    By default that is two container runs. `base_run` adds a run of the base
-    commit with its own tests, which separates tests already failing there;
-    `repeats` of 2 or more turns on the flaky-test quarantine; `hunk_probes`
-    reverts each source hunk of a passing candidate to see which ones the
-    tests notice.
+    `survivor_repeats`: when `repeats == 1` and `survivor_repeats >= 2`, runs
+    1x screening first and runs `(survivor_repeats - 1)` extra paired repeats
+    ONLY for candidates that pass screening, quarantining any flaky test.
 
-    The environment image belongs to the candidate's dependency `era`
-    (`history.eras`), so every candidate whose base declares the same
-    dependencies reuses one image. Pass the era computed over the whole
-    candidate set; without one, the base commit is its own era.
+    `fixed_era` / `fixed_recipe`: when a PR changes dependency declarations
+    (`era != fixed_era`), `before` runs in `era`'s image and `after` runs in
+    `fixed_era`'s image, recorded transparently as `environment_changed=True`.
     """
     out.mkdir(parents=True, exist_ok=True)
+    checks_meta = {"repeats": repeats, "base_run": base_run, "hunk_probes": hunk_probes}
+    if survivor_repeats:
+        checks_meta["survivor_repeats"] = survivor_repeats
     result = {"candidate_id": candidate["id"], "status": "not_verified", "errors": [], "runs": [],
-              "labels": [], "validator_version": "2", "measured_at": datetime.now(UTC).isoformat(),
+              "labels": [], "validator_version": "3", "measured_at": datetime.now(UTC).isoformat(),
               "base_sha": candidate["base_sha"], "fixed_sha": candidate["fixed_sha"], "recipe": recipe,
-              "checks": {"repeats": repeats, "base_run": base_run, "hunk_probes": hunk_probes},
+              "checks": checks_meta, "environment_changed": False,
               "meaning": "Reproduced selected checks only; not a complete correctness proof or published task."}
     try:
         if repeats < 1:
             raise ValueError("Each state needs at least one run")
+        if survivor_repeats < 0:
+            raise ValueError("survivor_repeats must be non-negative")
         if require_issue and candidate.get("status") != "ready_for_review":
             raise ValueError("Candidate needs issue/integration enrichment before validation")
         if require_issue and not any(i.get("state") == "closed" and i.get("body") for i in candidate.get("issues", [])):
             raise ValueError("A closed issue with a problem description is required")
-        image = recipe.get("image", "")
-        install = recipe.get("install_command", "")
         paths = recipe.get("test_paths", [])
-        pin = recipe.get("pin_index_date", True)
-        if not isinstance(image, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_./:@-]+", image):
-            raise ValueError("Recipe needs a Docker image reference")
-        if not isinstance(install, str) or not install.strip() or len(install) > 4000:
-            raise ValueError("Recipe needs a bounded installation command")
         if not isinstance(paths, list) or not paths or any(not isinstance(p, str) or p.startswith(("-", "/")) or ".." in Path(p.split("::")[0]).parts for p in paths):
             raise ValueError("test_paths must be nonempty repository-relative pytest paths")
-        if type(pin) is not bool:
-            raise ValueError("pin_index_date must be true or false")
         files = candidate["patch"]["files"]
         source_paths = [f["path"] for f in files if classify_path(f["path"]) is PathKind.SOURCE]
         test_paths = [f["path"] for f in files if classify_path(f["path"]) is PathKind.TEST]
         config_paths = [f["path"] for f in files if classify_path(f["path"]) is PathKind.CONFIG]
-        # This adapter intentionally handles separated Python source/test files.
-        if not source_paths or any(not p.endswith(".py") for p in source_paths):
+        # Allow Python fixes that also touch templates/assets (e.g. Django HTML),
+        # while still refusing pure non-Python commits in the Python adapter.
+        if not any(p.endswith(".py") for p in source_paths):
             raise ValueError("Current runtime adapter supports Python source changes only")
         if not test_paths:
             raise ValueError("No separate regression-test patch; synthesis/inline tests are not implemented")
         manifests = {"setup.py", "setup.cfg", "pyproject.toml", "requirements.txt", "requirements.in", "uv.lock", "poetry.lock"}
-        if any(Path(p).name in manifests for p in config_paths):
+        changed_manifests = [p for p in config_paths if Path(p).name in manifests]
+        if changed_manifests and fixed_era is None:
             raise ValueError("Dependency-changing patch needs an explicit environment migration recipe")
         for p in paths:
-            if not git(root, "ls-tree", "--name-only", candidate["base_sha"], "--", p.split("::")[0]):
+            target = p.split("::")[0]
+            exists_base = bool(git(root, "ls-tree", "--name-only", candidate["base_sha"], "--", target))
+            exists_fixed = bool(git(root, "ls-tree", "--name-only", candidate["fixed_sha"], "--", target))
+            if base_run and not exists_base:
                 raise ValueError("Select an existing test directory/file so the base health run is meaningful")
+            if not exists_base and not exists_fixed:
+                raise ValueError(f"Test path not found at base or fixed snapshot: {target}")
         docker = run(["docker", "info", "--format", "{{.ServerVersion}}"], timeout=20)
         if docker.returncode:
             raise ValueError("Docker daemon unavailable")
         if progress:
             progress("Preparing historical Python environment")
-        image_check = run(["docker", "image", "inspect", image], timeout=30)
-        if image_check.returncode:
-            pulled = run(["docker", "pull", image], timeout=600)
-            (out / "pull.log").write_bytes(pulled.stdout + pulled.stderr)
-            if pulled.returncode:
-                raise ValueError("Docker base image pull failed; see pull.log")
-            image_check = run(["docker", "image", "inspect", image], timeout=30)
-        image_data = json.loads(image_check.stdout)[0]
-        pinned = (image_data.get("RepoDigests") or [image_data["Id"]])[0]
-        result["base_image_id"] = image_data["Id"]
-        result["base_image_reference"] = pinned
-        # Resolve dependencies as of the base commit, not as of today: a fresh
-        # install of a 2021 commit otherwise pulls 2026 releases, and the
-        # failures that causes look like a broken repository. Effective only
-        # with pip >= 26 (`--uploaded-prior-to`) or uv (`--exclude-newer`);
-        # older pip ignores the variable, so the record says which was asked
-        # for, not that it took effect.
         if era is None:
             from fleet.history.eras import assign
 
@@ -454,40 +578,49 @@ def validate(candidate: dict, root: Path, out: Path, recipe: dict, *, timeout: i
         result["era"] = {k: era.get(k) for k in ("key", "representative", "cutoff", "resolution",
                                                  "lockfiles", "python", "python_status")}
         result["era"]["commits"] = len(era["commits"])
-        cutoff = era["cutoff"] if pin else None
-        result["index_cutoff"] = cutoff
-        install_prefix = ["/usr/bin/env", f"UV_EXCLUDE_NEWER={cutoff}", f"PIP_UPLOADED_PRIOR_TO={cutoff}"] if cutoff else []
-        # Keyed by the era, not the commit: candidates that declare the same
-        # dependencies get the same image. The image is built from the era's
-        # representative (newest) commit; each run mounts the candidate's own
-        # tree first on PYTHONPATH, so the installed copy never decides which
-        # code is under test.
-        key = hashlib.sha256(json.dumps([candidate["repo"], era["key"], pinned, install, cutoff, "validator-v3"], sort_keys=True).encode()).hexdigest()[:24]
-        tag = f"fleet-validation:{key}"
+        cross_era = fixed_era is not None and fixed_era["key"] != era["key"]
+        if cross_era:
+            if candidate["fixed_sha"] not in fixed_era["commits"]:
+                raise ValueError("The supplied fixed_era does not contain this candidate's fixed commit")
+            result["environment_changed"] = True
+            result["changed_manifests"] = changed_manifests
+            result["fixed_era"] = {k: fixed_era.get(k) for k in ("key", "representative", "cutoff", "resolution",
+                                                                 "lockfiles", "python", "python_status")}
+            result["fixed_era"]["commits"] = len(fixed_era["commits"])
+            result["labels"].append("environment_changed")
+
         runtime = sandbox_runtime()
         result["sandbox_runtime"] = runtime
         with work_directory(out) as tmp:
             work = Path(tmp)
             base = work / "base"
             snapshot(root, candidate["base_sha"], base)
-            dockerfile = "\n".join([f"FROM {pinned}", "WORKDIR /workspace", "COPY build/ /workspace/",
-                                    "RUN " + json.dumps([*install_prefix, "/bin/sh", "-lc", install]), "ENV HOME=/tmp"]) + "\n"
-            (out / "Dockerfile").write_text(dockerfile)
-            cached = run(["docker", "image", "inspect", tag], timeout=30)
-            result["environment_cache_hit"] = cached.returncode == 0
-            if cached.returncode:
-                context = work / "context"
-                snapshot(root, era["representative"], context / "build")
-                (context / "Dockerfile").write_text(dockerfile)
-                built = run(["docker", "build", "--tag", tag, str(context)], timeout=900)
-                (out / "build.log").write_bytes(built.stdout + built.stderr)
-                if built.returncode:
-                    raise ValueError("Environment build failed; see build.log")
-            identity = run(["docker", "image", "inspect", tag, "--format", "{{.Id}}"], timeout=30)
-            if identity.returncode:
-                raise ValueError("Cannot identify built environment")
-            built_id = identity.stdout.decode().strip()
-            result["environment_image_id"] = built_id
+
+            base_env = _prepare_era_image(candidate["repo"], root, era, recipe, out, work, label="base")
+            result["base_image_id"] = base_env["base_image_id"]
+            result["base_image_reference"] = base_env["base_image_reference"]
+            result["environment_image_id"] = base_env["environment_image_id"]
+            result["environment_cache_hit"] = base_env["environment_cache_hit"]
+            result["index_cutoff"] = base_env["index_cutoff"]
+
+            if cross_era:
+                f_recipe = fixed_recipe or recipe
+                fixed_env = _prepare_era_image(candidate["repo"], root, fixed_era, f_recipe, out, work, label="fixed")
+                result["fixed_environment_image_id"] = fixed_env["environment_image_id"]
+                result["fixed_environment_cache_hit"] = fixed_env["environment_cache_hit"]
+                result["fixed_recipe"] = f_recipe
+            else:
+                fixed_env = base_env
+
+            result["hygiene"] = {
+                "git_excluded": True,
+                "network_disabled": True,
+                "read_only_root": True,
+                "target_package_uninstalled": bool(
+                    recipe.get("target_package") and "uninstall" in str(recipe.get("install_command", ""))
+                ),
+            }
+
             patches = {}
             for kind, selected in (("test", test_paths), ("source", source_paths)):
                 patch = run(["git", "-C", str(root), "diff", "--binary", candidate["base_sha"], candidate["fixed_sha"], "--", *selected])
@@ -505,26 +638,98 @@ def validate(candidate: dict, root: Path, out: Path, recipe: dict, *, timeout: i
                         _apply(checkout, patches[kind])
                     except ValueError:
                         raise ValueError(f"{kind} patch does not apply cleanly to {state}") from None
+                ensure_scm_version_file(checkout)
                 return checkout
+
+            def run_state(state: str, kinds: tuple[str, ...], *, use_fixed_env: bool) -> dict:
+                if progress:
+                    progress(f"Running {state}")
+                env_info = fixed_env if use_fixed_env else base_env
+                rec = _execute(
+                    state,
+                    checkout_for(state, kinds),
+                    out / state,
+                    env_info["environment_image_id"],
+                    paths,
+                    timeout,
+                    runtime,
+                    env_vars=env_info["env_vars"],
+                )
+                result["runs"].append(rec)
+                return rec
 
             # Interleaved, so a slow drift in machine load lands on both sides
             # rather than masquerading as a difference between them.
-            states = [("base", ())] if base_run else []
+            if base_run:
+                run_state("base", (), use_fixed_env=False)
             for index in range(1, repeats + 1):
-                states += [(f"before-{index}", ("test",)), (f"after-{index}", ("test", "source"))]
-            for state, kinds in states:
-                if progress:
-                    progress(f"Running {state}")
-                result["runs"].append(_execute(state, checkout_for(state, kinds), out / state, built_id, paths, timeout, runtime))
-            by_state = {r["state"]: r["tests"] for r in result["runs"]}
-            measured = judge(by_state.get("base") if base_run else None,
-                             [by_state[f"before-{i}"] for i in range(1, repeats + 1)],
-                             [by_state[f"after-{i}"] for i in range(1, repeats + 1)])
+                run_state(f"before-{index}", ("test",), use_fixed_env=False)
+                run_state(f"after-{index}", ("test", "source"), use_fixed_env=cross_era)
+
+            total_repeats = repeats
+
+            def evaluate(count: int) -> dict:
+                by_state = {r["state"]: r["tests"] for r in result["runs"]}
+                return judge(
+                    by_state.get("base") if base_run else None,
+                    [by_state[f"before-{i}"] for i in range(1, count + 1)],
+                    [by_state[f"after-{i}"] for i in range(1, count + 1)],
+                )
+
+            measured = evaluate(total_repeats)
+
+            # Optional missing-interface feature check (when tests fail at import
+            # time on base because they import a symbol added by the fix).
+            missing_interface_f2p: list[str] = []
+            if (
+                allow_missing_interface
+                and not measured["fail_to_pass"]
+                and (measured["absent_before"] or measured["error_to_pass"])
+                and not measured["pass_to_fail"]
+                and not measured["vanished"]
+                and not measured["pass_to_skip"]
+                and has_missing_interface_collection_error(out / "before-1" / "junit.xml")
+            ):
+                missing_interface_f2p = sorted(set(measured["absent_before"]) | set(measured["error_to_pass"]))
+
+            # Customizable two-stage survivor repeats: screen once, then re-run
+            # survivors N times to catch flaky tests without wasting runs on drops.
+            initial_survivor = (
+                (bool(measured["fail_to_pass"]) or bool(missing_interface_f2p))
+                and not measured["pass_to_fail"]
+                and not measured["vanished"]
+                and not measured["pass_to_skip"]
+            )
+            if initial_survivor and survivor_repeats > repeats:
+                for index in range(repeats + 1, survivor_repeats + 1):
+                    run_state(f"before-{index}", ("test",), use_fixed_env=False)
+                    run_state(f"after-{index}", ("test", "source"), use_fixed_env=cross_era)
+                total_repeats = survivor_repeats
+                measured = evaluate(total_repeats)
+                if missing_interface_f2p:
+                    if (
+                        not measured["fail_to_pass"]
+                        and (measured["absent_before"] or measured["error_to_pass"])
+                        and not measured["pass_to_fail"]
+                        and not measured["vanished"]
+                        and not measured["pass_to_skip"]
+                    ):
+                        missing_interface_f2p = sorted(set(measured["absent_before"]) | set(measured["error_to_pass"]))
+                    else:
+                        missing_interface_f2p = []
+
+            if missing_interface_f2p:
+                measured["errors"] = [e for e in measured["errors"] if not e.startswith("No stable fail-to-pass test")]
+                if not measured["pass_to_pass"]:
+                    measured["errors"] = [e for e in measured["errors"] if e != "No pass-to-pass regression guard"]
+                result["labels"].append("missing_interface_f2p")
+
             result.update(measured)
+            result["missing_interface_f2p"] = missing_interface_f2p
             kinds = failure_kinds(out / "before-1" / "junit.xml")
             result["fail_to_pass_kinds"] = {k: kinds.get(k, "exception") for k in measured["fail_to_pass"]}
             for name in ("quarantined", "preexisting_failures", "error_to_pass", "absent_before", "unresolved"):
-                if measured[name]:
+                if measured[name] and name not in result["labels"]:
                     result["labels"].append(name)
             if result["fail_to_pass"] and all(v == "load_error" for v in result["fail_to_pass_kinds"].values()):
                 result["labels"].append("fail_to_pass_by_import_only")
@@ -534,16 +739,20 @@ def validate(candidate: dict, root: Path, out: Path, recipe: dict, *, timeout: i
             elif not result["errors"]:
                 # Adequacy is only worth paying for on a candidate that passed.
                 hunks = split_hunks(patches["source"])
+                effective_f2p = result["fail_to_pass"] or missing_interface_f2p
 
                 def execute(hunk: dict) -> dict[str, str]:
                     state = f"hunk-{len(list(work.glob('run-hunk-*'))) + 1}"
                     checkout = checkout_for(state, ("test", "source"))
                     _apply(checkout, hunk["patch"], reverse=True)
-                    return _execute(state, checkout, out / state, built_id, paths, timeout, runtime)["tests"]
+                    return _execute(
+                        state, checkout, out / state, fixed_env["environment_image_id"],
+                        paths, timeout, runtime, env_vars=fixed_env["env_vars"],
+                    )["tests"]
 
                 if progress and len(hunks) > 1:
                     progress(f"Probing {min(len(hunks), MAX_HUNK_PROBES)} source hunks")
-                result["adequacy"] = probe_hunks(hunks, result["fail_to_pass"], execute)
+                result["adequacy"] = probe_hunks(hunks, effective_f2p, execute)
                 if result["adequacy"].get("survived"):
                     result["labels"].append("untested_hunks")
                 result["status"] = "verified_checks"

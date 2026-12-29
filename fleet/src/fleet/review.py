@@ -29,6 +29,7 @@ import hashlib
 import json
 import re
 import time
+import warnings
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -53,12 +54,15 @@ def triage(validation: dict) -> dict:
     """
     if "fail_to_pass" not in validation:
         return {"route": "environment", "reason": "; ".join(validation.get("errors", [])) or "not measured"}
-    if not validation["fail_to_pass"]:
+    f2p = validation["fail_to_pass"]
+    mi_f2p = validation.get("missing_interface_f2p") or []
+    if not f2p and not mi_f2p:
         return {"route": "drop", "reason": "tests_do_not_detect_fix"}
     broken = [*validation.get("pass_to_fail", []), *validation.get("vanished", []), *validation.get("pass_to_skip", [])]
     if broken:
         return {"route": "drop", "reason": "fix_breaks_other_tests", "tests": broken[:20]}
-    return {"route": "review", "reason": "fail_to_pass_found"}
+    reason = "fail_to_pass_found" if f2p else "missing_interface_f2p_found"
+    return {"route": "review", "reason": reason}
 
 
 # ---------------------------------------------------------------- evidence
@@ -97,32 +101,55 @@ def _added_lines(diff: str) -> list[str]:
 
 def _definitions(text: str) -> set[str]:
     try:
-        tree = ast.parse(text)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", SyntaxWarning)
+            tree = ast.parse(text)
     except (SyntaxError, ValueError):
         return set()
-    found = set()
-    for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+    found: set[str] = set()
+
+    def visit(node: ast.AST, class_name: str | None = None) -> None:
+        if isinstance(node, ast.ClassDef):
             found.add(node.name)
-            for arg in [*node.args.args, *node.args.kwonlyargs] if not isinstance(node, ast.ClassDef) else []:
+            for child in node.body:
+                visit(child, class_name=node.name)
+            return
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            found.add(node.name)
+            if class_name:
+                found.add(f"{class_name}.{node.name}")
+            for arg in [*node.args.args, *node.args.kwonlyargs]:
                 found.add(arg.arg)
-        elif isinstance(node, (ast.Assign, ast.AnnAssign)):
-            for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
+            for child in node.body:
+                visit(child, class_name=class_name)
+            return
+        if isinstance(node, (ast.Assign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
                 for sub in ast.walk(target):
                     if isinstance(sub, ast.Name):
                         found.add(sub.id)
+                        if class_name:
+                            found.add(f"{class_name}.{sub.id}")
                     elif isinstance(sub, ast.Attribute):
                         found.add(sub.attr)
+                        if class_name:
+                            found.add(f"{class_name}.{sub.attr}")
+            return
+        for child in ast.iter_child_nodes(node):
+            visit(child, class_name=class_name)
+
+    visit(tree)
     return found
 
 
 def code_facts(root: Path, base: str, fixed: str, source_paths: list[str], test_diff: str) -> dict:
     """Names the fix creates and which of them the tests use, computed by code.
 
-    "Created" means defined (function, class, parameter, assigned name or
-    attribute) in a changed source file after the fix but not before. A
-    created name the tests use is a candidate *required interface*: a solver
-    cannot pass those tests without being told it.
+    "Created" means defined (function, class, class-qualified method, parameter,
+    assigned name or attribute) in a changed source file after the fix but not
+    before. A created name the tests use is a candidate *required interface*: a
+    solver cannot pass those tests without being told it.
     """
     created: set[str] = set()
     for path in source_paths:
@@ -130,13 +157,17 @@ def code_facts(root: Path, base: str, fixed: str, source_paths: list[str], test_
             continue
         before = _show(root, base, path)
         after = _show(root, fixed, path)
-        created |= _definitions(after) - _definitions(before or "")
+        diff_defs = _definitions(after or "") - _definitions(before or "")
+        created |= diff_defs
+        # If a new class-qualified method (e.g. `Partial.__repr__`) was added
+        # whose bare name existed on another class, expose both forms.
+        for item in list(diff_defs):
+            if "." in item:
+                created.add(item.rsplit(".", 1)[-1])
     test_names = _python_names("\n".join(_added_lines(test_diff)))
-    # Dunder methods are kept: a new `__add__` is how `T + T` starts to work,
-    # and a method literally named `__` is real API. Only *new* ones count,
-    # because `created` is after-minus-before.
+    used = sorted(n for n in created if (n.rsplit(".", 1)[-1] in test_names))
     return {"names_created_by_fix": sorted(created),
-            "created_names_used_by_tests": sorted(created & test_names)}
+            "created_names_used_by_tests": used}
 
 
 def _show(root: Path, sha: str, path: str) -> str | None:
@@ -163,10 +194,16 @@ def build_packet(candidate: dict, validation: dict, root: Path, evidence: Path) 
     source_diff = git(root, "diff", "--no-color", "-U5", base, fixed, "--", *source) if source else ""
     test_diff = git(root, "diff", "--no-color", "-U3", base, fixed, "--", *tests) if tests else ""
     details = failure_details(evidence / "before-1" / "junit.xml")
-    f2p = validation["fail_to_pass"]
+    f2p = validation.get("fail_to_pass") or validation.get("missing_interface_f2p") or []
+    f2p_set = set(f2p)
     shown = [{"test": t, "before": details.get(t, {}).get("outcome", "absent"),
               "kind": validation.get("fail_to_pass_kinds", {}).get(t),
               "error_lines": details.get(t, {}).get("error_lines", [])} for t in f2p[:MAX_F2P_IN_PACKET]]
+    collection_errors = [
+        {"test": tid, "message": info.get("message", ""), "error_lines": info.get("error_lines", [])}
+        for tid, info in sorted(details.items())
+        if tid not in f2p_set and info.get("outcome") == "error"
+    ][:5]
     return {
         "commit_message": _cut(git(root, "log", "-1", "--format=%B", fixed).strip(), 2000, "the rest is not needed"),
         "files_changed": [{"path": line.split("\t")[2], "added": line.split("\t")[0], "deleted": line.split("\t")[1],
@@ -177,8 +214,11 @@ def build_packet(candidate: dict, validation: dict, root: Path, evidence: Path) 
         "sandbox": {
             "fail_to_pass_count": len(f2p), "pass_to_pass_count": len(validation.get("pass_to_pass", [])),
             "preexisting_failures": len(validation.get("preexisting_failures", [])),
+            "environment_changed": bool(validation.get("environment_changed")),
+            "changed_manifests": validation.get("changed_manifests", []),
             "labels": validation.get("labels", []),
             "fail_to_pass": shown,
+            "collection_errors": collection_errors,
             "fail_to_pass_not_shown": max(0, len(f2p) - MAX_F2P_IN_PACKET),
         },
         "code_facts": code_facts(root, base, fixed, source, test_diff),
@@ -233,7 +273,9 @@ class Knowledge:
             if not path.endswith(".py"):
                 return {"text": f"{path}: {len(text.splitlines())} lines (outline only for Python)"}
             try:
-                tree = ast.parse(text)
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", SyntaxWarning)
+                    tree = ast.parse(text)
             except SyntaxError:
                 return {"text": f"{path}: does not parse"}
             rows = []
@@ -331,8 +373,9 @@ The sandbox has already proven the fix makes the fail-to-pass tests pass without
    statement must state them. Use code_facts.created_names_used_by_tests as the starting list.
 4. tests_check_whole_fix: whether the fail-to-pass tests exercise all the source changes or only part.
 5. decision: keep if a capable engineer could, from the statement alone, write a fix these tests accept.
-   drop if the tests check details a statement cannot convey without dictating the code, the change is
-   mostly unrelated to what the tests check, or it is trivial or mechanical. undecided if evidence is missing.
+   drop if the tests check details a statement cannot convey without dictating the code or private
+   internal module/attribute names (starting with `_`), the change is mostly unrelated to what the
+   tests check, or it is trivial or mechanical. undecided if evidence is missing.
 6. statement: written like a good issue report, from a user's point of view: what goes wrong or is missing,
    how to see it, what should happen instead, plus the required interface. Never name or quote the tests,
    never paste the fix's code, never mention commits, diffs or "the fix".
@@ -344,6 +387,12 @@ Call finish exactly once with all fields.
 """
 
 # ---------------------------------------------------------------- checks
+
+
+_EDIT_PHRASES = re.compile(
+    r"(?i)\b(should be added to|renamed to|the fix (?:adds|changes|removes|updates)|"
+    r"in this commit|in the diff|tests are failing|failing tests?|test suite fails)\b"
+)
 
 
 def check_verdict(verdict: dict, facts: dict) -> list[str]:
@@ -360,6 +409,12 @@ def check_verdict(verdict: dict, facts: dict) -> list[str]:
         leaked_files = sorted(p for p in facts["tests"] if p in statement or Path(p).name in statement)
         if leaked_files:
             problems.append(f"The statement names test files: {', '.join(leaked_files)}.")
+        leaked_src_files = sorted(p for p in facts.get("source", []) if p in statement or Path(p).name in statement)
+        if leaked_src_files:
+            problems.append(f"The statement names changed source files: {', '.join(leaked_src_files)}. Describe user-facing behaviour instead.")
+        edit_leak = _EDIT_PHRASES.search(statement)
+        if edit_leak:
+            problems.append(f"The statement uses edit/test language ({edit_leak.group(0)!r}); write from a user's perspective.")
         code_lines = {line.strip() for line in _added_lines(facts["source_diff"]) if len(line.strip()) >= 30}
         quoted = [line for line in code_lines if line in statement]
         if quoted:
@@ -367,15 +422,18 @@ def check_verdict(verdict: dict, facts: dict) -> list[str]:
     created = set(facts["code_facts"]["names_created_by_fix"])
     test_names = _python_names("\n".join(_added_lines(facts["test_diff"])))
     for item in verdict.get("required_interface", []):
-        name = item.get("name", "").split(".")[-1].split("(")[0].strip()
-        operator = name.startswith("__") and name.endswith("__") and len(name) > 4
-        if name not in created:
-            problems.append(f"Required name {name!r} is not created by the fix (created: {sorted(created)[:20]}).")
-        elif name not in test_names and not operator:
+        raw_name = item.get("name", "").split("(")[0].strip()
+        bare = raw_name.split(".")[-1].lstrip("-").replace("-", "_")
+        qualified = ".".join(raw_name.split(".")[-2:]) if "." in raw_name else bare
+        operator = bare.startswith("__") and bare.endswith("__") and len(bare) > 4
+        matched_created = qualified in created or bare in created
+        if not matched_created:
+            problems.append(f"Required name {raw_name!r} is not created by the fix (created: {sorted(created)[:20]}).")
+        elif bare not in test_names and not operator:
             # Operator methods are reached through syntax (`T + T`), never by name.
-            problems.append(f"Required name {name!r} is not used by the changed tests.")
-        elif verdict.get("decision") == "keep" and name not in statement:
-            problems.append(f"The statement must mention the required name {name!r}.")
+            problems.append(f"Required name {raw_name!r} is not used by the changed tests.")
+        elif verdict.get("decision") == "keep" and raw_name not in statement and bare not in statement:
+            problems.append(f"The statement must mention the required name {raw_name!r}.")
     if verdict.get("failure_cause") in {"missing_interface", "both"} and not verdict.get("required_interface"):
         problems.append("failure_cause says a name was missing, but required_interface is empty.")
     return problems
@@ -464,6 +522,7 @@ def review_candidate(candidate: dict, validation: dict, root: Path, evidence: Pa
               "status": "incomplete", "steps": [], "check_failures": [], "verdict": None}
     usage = {"prompt_tokens": 0, "completion_tokens": 0, "cached_tokens": 0, "cost": 0.0, "calls": 0}
     rejections = 0
+    explored_calls = 0
     started = time.monotonic()
     for step in range(max_steps):
         tools = TOOLS if step < max_steps - 1 else [t for t in TOOLS if t["function"]["name"] == "finish"]
@@ -494,6 +553,8 @@ def review_candidate(candidate: dict, validation: dict, root: Path, evidence: Pa
                 args = json.loads(call["function"]["arguments"] or "{}")
                 if name == "finish":
                     problems = check_verdict(args, facts)
+                    if rejections > 0 and explored_calls == 0 and step < max_steps - 1:
+                        problems = [*problems, "Inspect the repository with at least one read/outline/search tool before retrying finish."]
                     if problems and rejections < VERDICT_RETRIES:
                         rejections += 1
                         record["check_failures"].append(problems)
@@ -508,6 +569,7 @@ def review_candidate(candidate: dict, validation: dict, root: Path, evidence: Pa
                         record["packet_chars"] = len(json.dumps(packet))
                         return record
                 else:
+                    explored_calls += 1
                     observation = _run_tool(name, args, candidate, root, knowledge, facts)
             except (ValueError, KeyError, TypeError, json.JSONDecodeError) as exc:
                 observation = f"error: {exc}"
@@ -523,3 +585,57 @@ def review_candidate(candidate: dict, validation: dict, root: Path, evidence: Pa
     record["usage"] = usage
     record["seconds"] = round(time.monotonic() - started, 1)
     return record
+
+
+def export_review_packet(
+    candidate: dict,
+    validation: dict,
+    root: Path,
+    evidence: Path,
+    knowledge: Knowledge,
+    summary: dict,
+    out_path: Path | None = None,
+) -> dict:
+    """Build and optionally save the exact review packet for offline/subagent review."""
+    packet, _ = build_packet(candidate, validation, root, evidence)
+    packet["layout_at_base"] = knowledge.structure(candidate["base_sha"])
+    bundle = {
+        "candidate_id": candidate["id"],
+        "repo": candidate.get("repo", ""),
+        "base_sha": candidate["base_sha"],
+        "fixed_sha": candidate["fixed_sha"],
+        "prompt_version": PROMPT_VERSION,
+        "system_prompt": SYSTEM,
+        "orientation": summary["text"],
+        "packet": packet,
+    }
+    if out_path is not None:
+        write_json(out_path, bundle)
+    return bundle
+
+
+def apply_external_verdict(
+    candidate: dict,
+    validation: dict,
+    root: Path,
+    evidence: Path,
+    verdict: dict,
+    *,
+    reviewer_name: str = "external_subagent",
+) -> dict:
+    """Validate an externally produced verdict through Fleet's real `check_verdict()` gate."""
+    packet, facts = build_packet(candidate, validation, root, evidence)
+    facts["code_facts"] = packet["code_facts"]
+    problems = check_verdict(verdict, facts)
+    return {
+        "candidate_id": candidate["id"],
+        "model": reviewer_name,
+        "prompt_version": PROMPT_VERSION,
+        "status": "reviewed" if not problems else "checks_failed",
+        "steps": [],
+        "check_failures": [problems] if problems else [],
+        "unresolved_problems": problems,
+        "verdict": verdict,
+        "usage": {"prompt_tokens": 0, "completion_tokens": 0, "cached_tokens": 0, "cost": 0.0, "calls": 0},
+        "packet_chars": len(json.dumps(packet)),
+    }
