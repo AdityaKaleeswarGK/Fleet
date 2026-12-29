@@ -68,11 +68,10 @@ fleet scan /path/to/repo --out repo_graph.json
 
 Open [viewer.html](viewer.html) in a browser and drop `repo_graph.json` to inspect files, resolved imports/used-by edges, and an interactive 3D force-directed graph.
 
-## Scope & Branches
+## Scope
 
 - **Python:** Complete end-to-end pipeline (Stages 1–5).
 - **Other languages (Go, C/C++, Rust, JS/TS, Java):** Symbol graph (`fleet scan`), static path/comment screening, and Go/C/C++ dependency-era infrastructure are preserved under `src/fleet/` for future container-validator expansion.
-- **Prior prototype:** The earlier v1 branch is preserved on [`alt_idea`](../../tree/alt_idea).
 
 ## Tests
 
