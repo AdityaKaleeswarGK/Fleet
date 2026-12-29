@@ -1,104 +1,242 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 432" width="980" height="432" role="img" aria-label="Fleet End-to-End Architecture">
-  <defs>
-    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#8b949e" />
-    </marker>
-  </defs>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1154 454" width="1154" height="454" role="img" aria-label="Fleet 5-Stage Excalidraw Architecture">
+  <!-- Pure solid black canvas -->
+  <rect width="1154" height="454" rx="14" fill="#000000" stroke="#1f2430" stroke-width="1.2" />
 
-  <rect width="980" height="432" rx="14" fill="#0d1117" />
+  <!-- Header & Legend -->
+  <g font-family="'Virgil', 'Chalkboard SE', 'Segoe Print', 'Bradley Hand', -apple-system, BlinkMacSystemFont, sans-serif">
+    <text x="28" y="39" fill="#ffffff" font-size="18" font-weight="700" letter-spacing="0.4">Fleet</text>
+    <text x="86" y="39" fill="#9aa7bd" font-size="12.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">commit → verified task</text>
 
-  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" text-anchor="middle">
-    <!-- Top external boxes -->
-    <rect x="36" y="18" width="138" height="44" rx="9" fill="#133a22" stroke="#2ea043" stroke-width="1.5" />
-    <text x="105" y="44" fill="#f0f6fc">Git repo / URL</text>
+    <g font-size="11.5" fill="#d1d8e6">
+      <rect x="646" y="28" width="13" height="13" rx="3" fill="#162d50" stroke="#6fa3ef" stroke-width="1.5" />
+      <text x="665" y="39">Step</text>
 
-    <rect x="498" y="18" width="138" height="44" rx="9" fill="#122b49" stroke="#388bfd" stroke-width="1.5" />
-    <text x="567" y="44" fill="#f0f6fc">PyPI / uv index</text>
+      <rect x="714" y="28" width="13" height="13" rx="3" fill="#523708" stroke="#e5b562" stroke-width="1.5" />
+      <text x="733" y="39">Hard Gate</text>
 
-    <rect x="652" y="18" width="138" height="44" rx="9" fill="#122b49" stroke="#388bfd" stroke-width="1.5" />
-    <text x="721" y="44" fill="#f0f6fc">Docker / gVisor</text>
+      <rect x="814" y="28" width="13" height="13" rx="3" fill="#572115" stroke="#eb8467" stroke-width="1.5" />
+      <text x="833" y="39">LLM Agent</text>
 
-    <!-- Main pipeline container -->
-    <rect x="18" y="96" width="944" height="236" rx="14" fill="#161b22" stroke="#30363d" stroke-width="1.25" />
+      <rect x="920" y="28" width="13" height="13" rx="3" fill="#104a3f" stroke="#56c4b0" stroke-width="1.5" />
+      <text x="939" y="39">Output</text>
 
-    <!-- Top connectors -->
-    <line x1="105" y1="62" x2="105" y2="120" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
-    <line x1="567" y1="64" x2="567" y2="119" stroke="#8b949e" stroke-width="1.4" stroke-dasharray="4 4" marker-start="url(#arr)" marker-end="url(#arr)" />
-    <line x1="721" y1="64" x2="721" y2="119" stroke="#8b949e" stroke-width="1.4" stroke-dasharray="4 4" marker-start="url(#arr)" marker-end="url(#arr)" />
-
-    <!-- Row 1 (Left -> Right): Stages 1, 2, 3 -->
-    <rect x="36" y="122" width="138" height="50" rx="9" fill="#1c2128" stroke="#484f58" stroke-width="1.4" />
-    <text x="105" y="151" fill="#e6edf3">History walk</text>
-
-    <rect x="190" y="122" width="138" height="50" rx="9" fill="#3d2e00" stroke="#d29922" stroke-width="1.5" />
-    <text x="259" y="151" fill="#f0f6fc">Static &amp; AST gate</text>
-
-    <rect x="344" y="122" width="138" height="50" rx="9" fill="#1c2128" stroke="#484f58" stroke-width="1.4" />
-    <text x="413" y="151" fill="#e6edf3">Eras &amp; Python</text>
-
-    <rect x="498" y="122" width="138" height="50" rx="9" fill="#1c2128" stroke="#484f58" stroke-width="1.4" />
-    <text x="567" y="151" fill="#e6edf3">Recipe &amp; memory</text>
-
-    <rect x="652" y="122" width="138" height="50" rx="9" fill="#1c2128" stroke="#484f58" stroke-width="1.4" />
-    <text x="721" y="151" fill="#e6edf3">Sandbox run</text>
-
-    <rect x="806" y="122" width="138" height="50" rx="9" fill="#3d2e00" stroke="#d29922" stroke-width="1.5" />
-    <text x="875" y="151" fill="#f0f6fc">Judge &amp; triage</text>
-
-    <!-- Row 1 horizontal arrows -->
-    <line x1="174" y1="147" x2="188" y2="147" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
-    <line x1="328" y1="147" x2="342" y2="147" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
-    <line x1="482" y1="147" x2="496" y2="147" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
-    <line x1="636" y1="147" x2="650" y2="147" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
-    <line x1="790" y1="147" x2="804" y2="147" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
-
-    <!-- Right turnaround Row 1 -> Row 2 -->
-    <line x1="895" y1="172" x2="895" y2="258" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
-
-    <!-- Loop 1: survivor repeats -->
-    <path d="M 852 172 L 852 202 L 721 202 L 721 174" fill="none" stroke="#8b949e" stroke-width="1.4" marker-end="url(#arr)" />
-    <rect x="742" y="192" width="96" height="18" rx="4" fill="#161b22" />
-    <text x="790" y="205" fill="#8b949e" font-size="11" font-weight="500">survivor repeats</text>
-
-    <!-- Loop 2: retry <= 2 -->
-    <path d="M 413 260 L 413 232 L 567 232 L 567 258" fill="none" stroke="#8b949e" stroke-width="1.4" marker-end="url(#arr)" />
-    <rect x="444" y="222" width="92" height="18" rx="4" fill="#161b22" />
-    <text x="490" y="235" fill="#8b949e" font-size="11" font-weight="500">retry (max 2)</text>
-
-    <!-- Row 2 (Right -> Left): Stages 4 & 5 -->
-    <rect x="806" y="260" width="138" height="50" rx="9" fill="#1c2128" stroke="#484f58" stroke-width="1.4" />
-    <text x="875" y="289" fill="#e6edf3">Build packet</text>
-
-    <rect x="652" y="260" width="138" height="50" rx="9" fill="#1c2128" stroke="#484f58" stroke-width="1.4" />
-    <text x="721" y="289" fill="#e6edf3">Repo tools</text>
-
-    <rect x="498" y="260" width="138" height="50" rx="9" fill="#1c2128" stroke="#484f58" stroke-width="1.4" />
-    <text x="567" y="289" fill="#e6edf3">Review &amp; draft</text>
-
-    <rect x="344" y="260" width="138" height="50" rx="9" fill="#3d2e00" stroke="#d29922" stroke-width="1.5" />
-    <text x="413" y="289" fill="#f0f6fc">check_verdict</text>
-
-    <rect x="190" y="260" width="138" height="50" rx="9" fill="#3d2e00" stroke="#d29922" stroke-width="1.5" />
-    <text x="259" y="289" fill="#f0f6fc">Verdict</text>
-
-    <rect x="36" y="260" width="138" height="50" rx="9" fill="#1c2128" stroke="#484f58" stroke-width="1.4" />
-    <text x="105" y="289" fill="#e6edf3">Dual emitter</text>
-
-    <!-- Row 2 horizontal arrows -->
-    <line x1="806" y1="285" x2="792" y2="285" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
-    <line x1="652" y1="285" x2="638" y2="285" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
-    <line x1="498" y1="285" x2="484" y2="285" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
-    <line x1="344" y1="285" x2="330" y2="285" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
-    <line x1="190" y1="285" x2="176" y2="285" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
-
-    <!-- Bottom output & LLM bar -->
-    <line x1="105" y1="310" x2="105" y2="364" stroke="#8b949e" stroke-width="1.5" marker-end="url(#arr)" />
-    <line x1="567" y1="334" x2="567" y2="364" stroke="#8b949e" stroke-width="1.4" stroke-dasharray="4 4" marker-start="url(#arr)" marker-end="url(#arr)" />
-
-    <rect x="36" y="366" width="172" height="44" rx="9" fill="#133a22" stroke="#2ea043" stroke-width="1.5" />
-    <text x="122" y="392" fill="#f0f6fc">Harbor + verifiers</text>
-
-    <rect x="234" y="366" width="710" height="44" rx="9" fill="#122b49" stroke="#388bfd" stroke-width="1.5" />
-    <text x="589" y="392" fill="#f0f6fc">AI model (OpenRouter + BudgetTracker)  /  Offline $0 Subagent</text>
+      <rect x="1004" y="28" width="13" height="13" rx="3" fill="#2d204d" stroke="#9c88cf" stroke-width="1.5" />
+      <text x="1023" y="39">Infra</text>
+    </g>
+    <path d="M 28 52 Q 577 53, 1126 52" fill="none" stroke="#1f2430" stroke-width="1.2" />
   </g>
+
+  <!-- Stage Frames -->
+      <g>
+        <rect x="28.0" y="68.0" width="178.0" height="266.0" rx="14" fill="#0d0f14" />
+        <path d="M 42.3 68.0 Q 117.0 67.8, 192.1 67.7 Q 205.9 67.7, 206.1 81.7 Q 206.6 200.8, 205.8 319.7 Q 205.8 334.0, 192.0 333.8 Q 117.0 333.6, 42.1 333.8 Q 27.9 333.8, 28.0 319.6 Q 28.4 200.8, 28.1 81.9 Q 28.2 67.8, 42.0 67.8" fill="none" stroke="#30384a" stroke-width="1.4" stroke-dasharray="7 4" stroke-linecap="round" />
+        <path d="M 41.5 68.1 Q 116.9 68.2, 191.8 67.7 Q 206.1 67.7, 206.0 81.8 Q 205.2 201.1, 205.7 319.8 Q 205.7 334.2, 192.1 334.0 Q 116.9 334.3, 41.9 334.1 Q 28.2 334.0, 28.2 320.3 Q 28.2 201.1, 27.5 81.8 Q 27.6 68.0, 42.3 68.4" fill="none" stroke="#222836" stroke-width="0.7" stroke-linecap="round" />
+        <text x="117.0" y="92.0" fill="#e5b562" font-size="12" font-weight="700" letter-spacing="0.9" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">01 · FILTER</text>
+      </g>
+      <g>
+        <rect x="228.0" y="68.0" width="178.0" height="266.0" rx="14" fill="#0d0f14" />
+        <path d="M 241.6 68.2 Q 316.8 68.2, 391.7 68.1 Q 405.8 67.8, 405.8 82.1 Q 405.8 201.1, 406.0 320.2 Q 405.7 333.9, 391.6 334.2 Q 316.8 334.3, 241.8 334.0 Q 227.8 333.9, 227.8 319.9 Q 227.9 201.1, 227.9 82.2 Q 227.7 67.9, 241.7 68.2" fill="none" stroke="#30384a" stroke-width="1.4" stroke-dasharray="7 4" stroke-linecap="round" />
+        <path d="M 242.0 68.1 Q 317.0 68.8, 391.7 67.9 Q 406.1 68.3, 406.0 82.2 Q 405.9 201.1, 406.1 320.5 Q 406.3 334.3, 392.0 334.5 Q 317.0 334.1, 242.1 334.4 Q 228.2 334.1, 228.2 320.2 Q 228.7 201.1, 228.1 82.2 Q 228.4 68.2, 241.9 68.5" fill="none" stroke="#222836" stroke-width="0.7" stroke-linecap="round" />
+        <text x="317.0" y="92.0" fill="#e5b562" font-size="12" font-weight="700" letter-spacing="0.9" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">02 · SETUP</text>
+      </g>
+      <g>
+        <rect x="428.0" y="68.0" width="238.0" height="266.0" rx="14" fill="#0d0f14" />
+        <path d="M 442.4 68.1 Q 547.3 67.7, 652.1 68.0 Q 666.1 67.9, 666.5 82.2 Q 665.9 201.0, 666.1 319.8 Q 666.5 333.7, 652.2 333.8 Q 547.3 333.6, 442.3 333.8 Q 428.2 334.1, 428.4 319.9 Q 428.6 201.0, 428.3 82.1 Q 428.2 67.9, 442.3 68.2" fill="none" stroke="#30384a" stroke-width="1.4" stroke-dasharray="7 4" stroke-linecap="round" />
+        <path d="M 441.9 67.8 Q 547.1 67.5, 652.5 68.3 Q 666.4 68.0, 666.2 81.8 Q 666.0 201.0, 665.8 319.9 Q 665.9 333.7, 652.4 333.7 Q 547.1 334.5, 442.2 333.7 Q 428.1 334.4, 428.5 320.0 Q 428.5 201.0, 428.2 81.8 Q 428.1 68.1, 442.0 68.2" fill="none" stroke="#222836" stroke-width="0.7" stroke-linecap="round" />
+        <text x="547.0" y="92.0" fill="#e5b562" font-size="12" font-weight="700" letter-spacing="0.9" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">03 · SANDBOX</text>
+      </g>
+      <g>
+        <rect x="688.0" y="68.0" width="238.0" height="266.0" rx="14" fill="#0d0f14" />
+        <path d="M 702.4 68.1 Q 807.3 68.0, 912.4 68.4 Q 926.0 68.1, 926.5 82.0 Q 926.4 201.2, 926.2 320.3 Q 926.5 334.3, 912.2 334.1 Q 807.3 334.4, 702.3 334.2 Q 688.3 334.2, 688.2 320.1 Q 688.4 201.2, 688.1 82.3 Q 688.4 68.4, 702.2 68.2" fill="none" stroke="#30384a" stroke-width="1.4" stroke-dasharray="7 4" stroke-linecap="round" />
+        <path d="M 702.6 67.7 Q 807.3 68.5, 911.9 68.0 Q 926.5 67.9, 926.4 82.2 Q 927.0 200.9, 926.0 319.9 Q 925.9 333.8, 912.0 333.6 Q 807.3 334.1, 701.9 333.6 Q 687.9 334.2, 688.0 319.6 Q 688.4 200.9, 688.4 82.0 Q 688.3 67.9, 702.4 67.8" fill="none" stroke="#222836" stroke-width="0.7" stroke-linecap="round" />
+        <text x="807.0" y="92.0" fill="#e5b562" font-size="12" font-weight="700" letter-spacing="0.9" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">04 · REVIEW</text>
+      </g>
+      <g>
+        <rect x="948.0" y="68.0" width="178.0" height="266.0" rx="14" fill="#0d0f14" />
+        <path d="M 962.4 68.1 Q 1037.2 67.7, 1112.4 67.8 Q 1126.1 67.8, 1126.4 81.7 Q 1126.4 200.9, 1126.2 319.7 Q 1126.2 333.9, 1112.2 334.1 Q 1037.2 334.4, 962.1 334.2 Q 948.3 334.1, 948.4 319.9 Q 948.0 200.9, 948.4 82.2 Q 948.3 67.7, 962.4 68.0" fill="none" stroke="#30384a" stroke-width="1.4" stroke-dasharray="7 4" stroke-linecap="round" />
+        <path d="M 962.6 68.5 Q 1037.2 68.1, 1112.3 68.3 Q 1126.4 68.4, 1126.5 82.3 Q 1126.4 201.3, 1126.6 320.5 Q 1126.6 334.4, 1111.9 334.2 Q 1037.2 334.0, 962.0 334.0 Q 947.9 334.3, 948.5 320.6 Q 949.0 201.3, 948.3 81.9 Q 948.0 67.9, 962.5 68.1" fill="none" stroke="#222836" stroke-width="0.7" stroke-linecap="round" />
+        <text x="1037.0" y="92.0" fill="#e5b562" font-size="12" font-weight="700" letter-spacing="0.9" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">05 · EMIT</text>
+      </g>
+
+  <!-- Solid-Fill Excalidraw Nodes -->
+  <g font-family="'Virgil', 'Chalkboard SE', 'Segoe Print', 'Bradley Hand', -apple-system, BlinkMacSystemFont, sans-serif">
+      <g>
+        <rect x="43.0" y="120.0" width="148.0" height="62.0" rx="10" fill="#162d50" />
+        <path d="M 52.5 119.8 Q 116.7 120.2, 180.8 119.9 Q 190.9 119.9, 190.9 130.0 Q 190.3 150.9, 190.8 171.9 Q 190.8 181.8, 180.8 181.7 Q 116.7 181.7, 52.6 181.8 Q 42.6 182.0, 42.8 171.7 Q 42.8 150.9, 42.5 130.0 Q 42.7 119.9, 52.9 120.0" fill="none" stroke="#6fa3ef" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 52.8 119.9 Q 117.1 119.9, 181.4 120.2 Q 190.9 119.8, 191.3 129.8 Q 191.9 150.9, 190.7 171.8 Q 191.4 182.2, 181.1 181.7 Q 117.1 182.0, 53.0 182.0 Q 43.0 181.6, 43.2 172.1 Q 43.1 150.9, 43.2 129.9 Q 43.1 119.5, 53.0 120.2" fill="none" stroke="#6fa3ef" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="117.0" y="147.0" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">Git Walk</text>
+        <text x="117.0" y="165.0" fill="#bdd6fa" font-size="11" font-weight="500" text-anchor="middle">parent → commit</text>
+      </g>
+      <g>
+        <rect x="43.0" y="218.0" width="148.0" height="62.0" rx="10" fill="#523708" />
+        <path d="M 53.1 217.9 Q 117.2 218.3, 181.4 218.1 Q 191.3 217.9, 191.2 227.9 Q 191.2 249.1, 191.2 270.3 Q 191.2 280.3, 181.1 279.9 Q 117.2 280.0, 53.3 280.2 Q 42.9 280.0, 43.0 270.1 Q 43.6 249.1, 43.0 227.9 Q 43.4 218.3, 53.3 217.9" fill="none" stroke="#e5b562" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 53.2 217.5 Q 116.9 217.2, 180.6 218.0 Q 190.6 218.2, 190.7 227.9 Q 190.4 248.8, 190.7 270.1 Q 191.3 279.6, 180.7 279.5 Q 116.9 279.3, 52.8 279.8 Q 42.9 279.7, 42.6 269.9 Q 42.6 248.8, 42.7 228.2 Q 42.9 217.4, 53.2 218.2" fill="none" stroke="#e5b562" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="117.0" y="245.0" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">AST Filter</text>
+        <text x="117.0" y="263.0" fill="#f5dca3" font-size="11" font-weight="500" text-anchor="middle">code changes only</text>
+      </g>
+      <g>
+        <rect x="243.0" y="108.0" width="148.0" height="52.0" rx="10" fill="#162d50" />
+        <path d="M 252.8 108.1 Q 316.8 108.5, 380.8 108.4 Q 390.8 108.3, 390.9 118.1 Q 390.3 134.2, 391.0 150.0 Q 390.8 160.5, 380.7 160.1 Q 316.8 160.1, 252.6 160.3 Q 242.7 160.0, 242.8 150.1 Q 242.4 134.2, 242.5 118.4 Q 242.7 108.3, 252.7 108.4" fill="none" stroke="#6fa3ef" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 253.0 107.9 Q 316.7 108.0, 380.6 107.9 Q 391.1 107.9, 390.9 117.7 Q 391.2 134.1, 390.4 150.3 Q 390.4 159.9, 380.6 159.9 Q 316.7 160.5, 252.7 159.7 Q 242.5 160.0, 242.9 150.2 Q 242.7 134.1, 243.0 118.4 Q 243.1 108.5, 253.1 108.5" fill="none" stroke="#6fa3ef" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="317.0" y="130.0" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">Era Group</text>
+        <text x="317.0" y="148.0" fill="#bdd6fa" font-size="11" font-weight="500" text-anchor="middle">shared deps</text>
+      </g>
+      <g>
+        <rect x="243.0" y="182.0" width="148.0" height="52.0" rx="10" fill="#523708" />
+        <path d="M 253.0 181.6 Q 316.9 181.7, 380.9 181.8 Q 390.8 182.0, 390.7 191.5 Q 391.1 207.8, 391.2 223.9 Q 391.1 233.6, 380.8 233.6 Q 316.9 233.5, 252.8 233.7 Q 242.9 233.7, 243.1 223.9 Q 242.5 207.8, 242.9 191.9 Q 242.7 182.0, 253.0 181.7" fill="none" stroke="#e5b562" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 253.0 182.2 Q 316.9 183.0, 380.7 182.2 Q 391.3 182.5, 391.2 192.5 Q 390.4 208.2, 391.1 224.2 Q 391.3 234.6, 380.9 234.5 Q 316.9 234.0, 252.9 234.4 Q 243.2 234.5, 242.7 223.9 Q 243.7 208.2, 243.0 192.3 Q 243.1 182.6, 253.1 182.3" fill="none" stroke="#e5b562" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="317.0" y="204.0" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">Python Pin</text>
+        <text x="317.0" y="222.0" fill="#f5dca3" font-size="11" font-weight="500" text-anchor="middle">3.7 – 3.15</text>
+      </g>
+      <g>
+        <rect x="243.0" y="256.0" width="148.0" height="52.0" rx="10" fill="#162d50" />
+        <path d="M 253.0 256.1 Q 317.0 256.5, 380.8 256.4 Q 391.0 255.9, 391.1 266.0 Q 391.5 282.1, 391.1 298.0 Q 391.2 308.0, 381.2 307.9 Q 317.0 307.9, 253.0 308.0 Q 242.9 307.9, 243.0 298.3 Q 242.7 282.1, 243.0 266.2 Q 243.1 256.4, 253.0 256.1" fill="none" stroke="#6fa3ef" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 253.4 256.5 Q 317.0 255.8, 380.7 256.5 Q 390.8 256.3, 390.7 266.1 Q 391.3 282.1, 391.3 298.0 Q 390.9 308.4, 381.0 307.8 Q 317.0 307.9, 252.8 308.3 Q 243.1 307.8, 243.0 298.3 Q 243.5 282.1, 243.2 266.2 Q 243.0 256.5, 253.0 255.9" fill="none" stroke="#6fa3ef" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="317.0" y="278.0" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">Build Image</text>
+        <text x="317.0" y="296.0" fill="#bdd6fa" font-size="11" font-weight="500" text-anchor="middle">cached recipe</text>
+      </g>
+      <g>
+        <rect x="442.0" y="120.0" width="148.0" height="62.0" rx="10" fill="#162d50" />
+        <path d="M 451.8 120.1 Q 515.7 120.3, 579.9 119.7 Q 589.6 119.9, 589.8 129.7 Q 590.0 150.9, 589.6 172.0 Q 589.8 181.8, 579.7 182.0 Q 515.7 181.9, 451.6 182.1 Q 441.6 181.8, 441.5 172.1 Q 441.9 150.9, 441.8 129.9 Q 441.5 119.6, 451.7 120.0" fill="none" stroke="#6fa3ef" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 451.9 119.4 Q 516.3 119.2, 580.5 119.9 Q 590.5 119.7, 590.0 130.1 Q 591.1 150.8, 590.0 171.4 Q 590.0 181.6, 580.4 181.9 Q 516.3 181.3, 452.0 181.8 Q 442.7 182.1, 441.9 171.4 Q 441.6 150.8, 442.3 129.7 Q 442.5 119.6, 452.6 120.0" fill="none" stroke="#6fa3ef" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="516.0" y="147.0" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">Run Pytest</text>
+        <text x="516.0" y="165.0" fill="#bdd6fa" font-size="11" font-weight="500" text-anchor="middle">before &amp; after</text>
+      </g>
+      <g>
+        <rect x="442.0" y="218.0" width="148.0" height="62.0" rx="10" fill="#523708" />
+        <path d="M 452.2 218.0 Q 516.0 217.7, 580.1 218.0 Q 590.1 218.3, 589.8 228.0 Q 589.7 249.1, 589.9 270.3 Q 589.9 280.0, 579.8 279.9 Q 516.0 279.7, 451.8 280.2 Q 442.1 280.0, 442.1 270.3 Q 441.7 249.1, 442.1 227.9 Q 441.9 218.0, 452.0 218.2" fill="none" stroke="#e5b562" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 452.1 217.8 Q 515.9 218.2, 580.1 218.2 Q 589.7 217.7, 590.1 227.7 Q 589.9 248.9, 589.8 270.2 Q 589.9 279.7, 580.2 279.5 Q 515.9 279.6, 452.0 279.8 Q 442.2 280.3, 442.0 269.9 Q 442.6 248.9, 442.0 228.1 Q 442.0 218.2, 452.2 217.6" fill="none" stroke="#e5b562" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="516.0" y="245.0" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">Judge</text>
+        <text x="516.0" y="263.0" fill="#f5dca3" font-size="11" font-weight="500" text-anchor="middle">pass / fail check</text>
+      </g>
+      <g>
+        <rect x="702.0" y="108.0" width="148.0" height="52.0" rx="10" fill="#162d50" />
+        <path d="M 711.6 108.3 Q 775.9 107.9, 839.9 108.3 Q 849.7 108.3, 850.1 118.2 Q 849.7 134.2, 849.7 150.4 Q 849.8 160.3, 839.9 160.0 Q 775.9 160.1, 711.8 160.2 Q 701.7 160.2, 701.9 150.0 Q 702.2 134.2, 701.9 118.3 Q 702.1 108.3, 711.9 108.3" fill="none" stroke="#6fa3ef" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 712.1 108.3 Q 775.8 108.4, 840.0 108.2 Q 850.2 108.4, 849.4 118.3 Q 849.8 134.1, 849.9 150.0 Q 850.1 159.9, 839.8 160.3 Q 775.8 160.0, 711.4 159.8 Q 701.8 160.4, 701.5 150.3 Q 701.2 134.1, 701.8 118.0 Q 701.5 108.5, 711.8 107.8" fill="none" stroke="#6fa3ef" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="776.0" y="130.0" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">Packet</text>
+        <text x="776.0" y="148.0" fill="#bdd6fa" font-size="11" font-weight="500" text-anchor="middle">diff + AST</text>
+      </g>
+      <g>
+        <rect x="702.0" y="182.0" width="148.0" height="52.0" rx="10" fill="#572115" />
+        <path d="M 712.3 181.6 Q 776.0 181.9, 839.9 181.6 Q 850.1 181.9, 849.9 191.6 Q 849.6 207.7, 850.0 223.6 Q 849.8 233.5, 840.1 233.8 Q 776.0 233.9, 712.2 233.6 Q 701.8 233.8, 702.1 223.8 Q 701.5 207.7, 701.8 191.8 Q 701.8 181.7, 712.1 181.8" fill="none" stroke="#eb8467" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 712.2 181.5 Q 776.1 182.0, 839.9 182.0 Q 850.0 181.5, 850.2 191.4 Q 850.6 207.7, 849.8 223.8 Q 850.3 233.6, 840.0 233.9 Q 776.1 233.8, 711.9 234.0 Q 702.1 233.6, 702.0 224.0 Q 702.1 207.7, 702.3 191.5 Q 701.8 182.0, 712.0 181.4" fill="none" stroke="#eb8467" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="776.0" y="204.0" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">Reviewer</text>
+        <text x="776.0" y="222.0" fill="#f7c7b8" font-size="11" font-weight="500" text-anchor="middle">draft prompt</text>
+      </g>
+      <g>
+        <rect x="702.0" y="256.0" width="148.0" height="52.0" rx="10" fill="#523708" />
+        <path d="M 712.0 256.1 Q 775.9 255.7, 839.7 256.0 Q 849.7 255.9, 850.0 266.1 Q 850.3 282.1, 849.7 297.9 Q 849.7 308.1, 839.8 308.2 Q 775.9 308.2, 712.2 308.0 Q 702.2 308.0, 702.1 298.3 Q 701.7 282.1, 701.8 265.9 Q 702.0 256.1, 712.0 255.9" fill="none" stroke="#e5b562" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 711.5 256.5 Q 775.7 256.4, 839.5 256.4 Q 849.9 256.2, 850.1 266.5 Q 850.2 282.1, 850.0 298.3 Q 849.8 308.0, 839.7 308.1 Q 775.7 307.9, 711.9 308.4 Q 701.4 307.8, 701.8 298.2 Q 701.1 282.1, 702.0 265.9 Q 702.1 256.3, 712.1 256.2" fill="none" stroke="#e5b562" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="776.0" y="278.0" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">Leak Check</text>
+        <text x="776.0" y="296.0" fill="#f5dca3" font-size="11" font-weight="500" text-anchor="middle">verify verdict</text>
+      </g>
+      <g>
+        <rect x="963.0" y="120.0" width="148.0" height="62.0" rx="10" fill="#104a3f" />
+        <path d="M 972.8 120.3 Q 1037.0 120.3, 1101.1 120.3 Q 1111.0 120.3, 1111.1 130.0 Q 1111.3 151.1, 1111.1 172.3 Q 1111.2 182.2, 1101.1 182.4 Q 1037.0 181.8, 972.9 182.2 Q 963.1 182.4, 963.1 172.2 Q 963.5 151.1, 962.9 130.0 Q 963.3 120.3, 973.1 120.2" fill="none" stroke="#56c4b0" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 972.5 119.7 Q 1036.7 119.9, 1100.4 120.2 Q 1110.5 119.5, 1110.7 129.7 Q 1110.3 150.9, 1110.9 172.0 Q 1111.0 182.3, 1100.6 182.0 Q 1036.7 181.7, 972.5 181.7 Q 962.6 181.9, 962.9 172.3 Q 963.4 150.9, 962.4 129.7 Q 963.1 120.3, 972.8 119.7" fill="none" stroke="#56c4b0" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="1037.0" y="147.0" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">Harbor</text>
+        <text x="1037.0" y="165.0" fill="#adebe0" font-size="11" font-weight="500" text-anchor="middle">task bundle</text>
+      </g>
+      <g>
+        <rect x="963.0" y="218.0" width="148.0" height="62.0" rx="10" fill="#104a3f" />
+        <path d="M 973.0 218.1 Q 1036.9 218.4, 1100.8 218.1 Q 1111.1 218.5, 1110.9 228.4 Q 1110.5 249.3, 1110.7 270.2 Q 1110.7 280.4, 1100.8 280.3 Q 1036.9 279.8, 972.8 280.2 Q 962.9 280.2, 963.0 270.3 Q 962.6 249.3, 963.0 228.1 Q 963.0 218.4, 973.2 218.5" fill="none" stroke="#56c4b0" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 973.2 218.4 Q 1037.1 217.6, 1100.7 218.1 Q 1111.4 218.6, 1111.3 228.3 Q 1110.6 249.3, 1111.0 270.6 Q 1110.8 280.6, 1101.1 280.3 Q 1037.1 279.9, 972.9 280.1 Q 963.3 279.9, 963.0 270.4 Q 962.7 249.3, 962.8 228.7 Q 962.9 218.7, 973.1 218.4" fill="none" stroke="#56c4b0" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="1037.0" y="245.0" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">Verifiers</text>
+        <text x="1037.0" y="263.0" fill="#adebe0" font-size="11" font-weight="500" text-anchor="middle">Prime RL env</text>
+      </g>
+      <g>
+        <rect x="28.0" y="376.0" width="378.0" height="54.0" rx="10" fill="#2d204d" />
+        <path d="M 37.6 375.8 Q 216.8 375.8, 395.7 375.8 Q 405.8 375.7, 405.7 385.9 Q 405.8 402.8, 405.9 420.0 Q 405.9 429.9, 395.7 430.0 Q 216.8 430.1, 37.7 429.7 Q 27.8 429.8, 27.7 419.8 Q 27.7 402.8, 27.6 385.8 Q 28.0 375.6, 37.9 375.9" fill="none" stroke="#9c88cf" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 38.4 375.5 Q 217.3 375.3, 396.4 375.6 Q 406.0 376.1, 406.4 386.0 Q 406.3 402.9, 406.6 419.9 Q 406.2 430.3, 396.3 429.7 Q 217.3 429.6, 38.6 430.1 Q 28.3 430.0, 28.1 419.6 Q 27.6 402.9, 28.4 385.8 Q 28.6 376.0, 38.2 376.0" fill="none" stroke="#9c88cf" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="217.0" y="399.0" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">Local Git Repo</text>
+        <text x="217.0" y="417.0" fill="#d2c4f5" font-size="11" font-weight="500" text-anchor="middle">static reads only</text>
+      </g>
+      <g>
+        <rect x="428.0" y="376.0" width="238.0" height="54.0" rx="10" fill="#2d204d" />
+        <path d="M 437.9 375.9 Q 547.0 375.8, 655.9 375.7 Q 665.9 376.1, 666.2 386.0 Q 665.8 402.9, 666.0 420.1 Q 666.2 429.7, 656.3 430.1 Q 547.0 430.0, 438.2 429.7 Q 427.8 430.0, 427.9 420.0 Q 428.2 402.9, 428.2 385.8 Q 428.0 376.1, 438.0 375.7" fill="none" stroke="#9c88cf" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 437.5 375.9 Q 546.7 375.9, 655.4 375.7 Q 666.1 376.1, 665.8 385.9 Q 666.3 403.0, 665.8 420.3 Q 665.4 429.9, 656.1 430.0 Q 546.7 430.6, 437.7 430.3 Q 427.9 429.8, 427.4 419.7 Q 427.5 403.0, 428.1 386.0 Q 427.8 376.3, 437.3 376.2" fill="none" stroke="#9c88cf" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="547.0" y="399.0" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">Docker / gVisor</text>
+        <text x="547.0" y="417.0" fill="#d2c4f5" font-size="11" font-weight="500" text-anchor="middle">no-network runs</text>
+      </g>
+      <g>
+        <rect x="688.0" y="376.0" width="438.0" height="54.0" rx="10" fill="#2d204d" />
+        <path d="M 697.5 376.1 Q 906.7 375.8, 1115.5 376.2 Q 1125.8 376.4, 1125.8 386.4 Q 1125.5 403.3, 1125.5 420.4 Q 1125.9 430.2, 1115.6 430.2 Q 906.7 430.4, 697.7 430.2 Q 687.8 430.4, 687.7 420.2 Q 687.2 403.3, 687.8 386.1 Q 687.6 376.0, 697.6 376.4" fill="none" stroke="#9c88cf" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 697.6 376.3 Q 906.9 375.5, 1116.0 376.7 Q 1125.9 376.3, 1125.9 386.3 Q 1125.9 403.3, 1125.9 420.5 Q 1125.5 430.5, 1116.1 430.2 Q 906.9 431.0, 698.2 430.0 Q 687.6 429.9, 687.7 420.3 Q 688.4 403.3, 688.1 385.9 Q 688.1 376.1, 697.9 376.3" fill="none" stroke="#9c88cf" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round" />
+        <text x="907.0" y="399.0" fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">OpenRouter / Offline</text>
+        <text x="907.0" y="417.0" fill="#d2c4f5" font-size="11" font-weight="500" text-anchor="middle">budget cap · $0 mode</text>
+      </g>
+  </g>
+
+  <!-- Hand-drawn Arrows -->
+  <g>
+    <path d="M 117.0 182.0 Q 116.9 198.4, 117.0 214.0" fill="none" stroke="#9eb2d4" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 117.0 214.0 L 113.7 207.3" fill="none" stroke="#9eb2d4" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 117.0 214.0 L 120.2 207.2" fill="none" stroke="#9eb2d4" stroke-width="1.8" stroke-linecap="round" />
+<path d="M 317.0 160.0 Q 317.6 169.0, 317.0 178.0" fill="none" stroke="#9eb2d4" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 317.0 178.0 L 314.2 171.1" fill="none" stroke="#9eb2d4" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 317.0 178.0 L 320.7 171.5" fill="none" stroke="#9eb2d4" stroke-width="1.8" stroke-linecap="round" />
+<path d="M 317.0 234.0 Q 316.4 243.6, 317.0 252.0" fill="none" stroke="#9eb2d4" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 317.0 252.0 L 313.3 245.5" fill="none" stroke="#9eb2d4" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 317.0 252.0 L 319.8 245.0" fill="none" stroke="#9eb2d4" stroke-width="1.8" stroke-linecap="round" />
+<path d="M 516.0 182.0 Q 515.6 197.9, 516.0 214.0" fill="none" stroke="#9eb2d4" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 516.0 214.0 L 512.6 207.3" fill="none" stroke="#9eb2d4" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 516.0 214.0 L 519.1 207.2" fill="none" stroke="#9eb2d4" stroke-width="1.8" stroke-linecap="round" />
+<path d="M 776.0 160.0 Q 775.6 169.1, 776.0 178.0" fill="none" stroke="#9eb2d4" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 776.0 178.0 L 772.5 171.4" fill="none" stroke="#9eb2d4" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 776.0 178.0 L 779.0 171.1" fill="none" stroke="#9eb2d4" stroke-width="1.8" stroke-linecap="round" />
+<path d="M 776.0 234.0 Q 775.9 243.0, 776.0 252.0" fill="none" stroke="#9eb2d4" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 776.0 252.0 L 772.7 245.3" fill="none" stroke="#9eb2d4" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 776.0 252.0 L 779.2 245.2" fill="none" stroke="#9eb2d4" stroke-width="1.8" stroke-linecap="round" />
+<path d="M 206.0 202.0 Q 215.7 201.8, 225.0 202.0" fill="none" stroke="#c2cde0" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 225.0 202.0 L 218.2 205.1" fill="none" stroke="#c2cde0" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 225.0 202.0 L 218.3 198.6" fill="none" stroke="#c2cde0" stroke-width="1.8" stroke-linecap="round" />
+<path d="M 406.0 202.0 Q 415.1 202.6, 425.0 202.0" fill="none" stroke="#c2cde0" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 425.0 202.0 L 418.4 205.6" fill="none" stroke="#c2cde0" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 425.0 202.0 L 418.1 199.1" fill="none" stroke="#c2cde0" stroke-width="1.8" stroke-linecap="round" />
+<path d="M 666.0 202.0 Q 675.0 201.4, 685.0 202.0" fill="none" stroke="#c2cde0" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 685.0 202.0 L 678.1 204.9" fill="none" stroke="#c2cde0" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 685.0 202.0 L 678.5 198.3" fill="none" stroke="#c2cde0" stroke-width="1.8" stroke-linecap="round" />
+<path d="M 926.0 202.0 Q 935.6 201.6, 945.0 202.0" fill="none" stroke="#56c4b0" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 945.0 202.0 L 938.1 205.0" fill="none" stroke="#56c4b0" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 945.0 202.0 L 938.4 198.5" fill="none" stroke="#56c4b0" stroke-width="1.8" stroke-linecap="round" />
+<path d="M 117.0 373.0 Q 117.4 355.2, 117.0 338.0" fill="none" stroke="#9c88cf" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="6 5" />
+        <path d="M 117.0 338.0 L 120.4 344.7" fill="none" stroke="#9c88cf" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 117.0 338.0 L 113.9 344.8" fill="none" stroke="#9c88cf" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 117.0 373.0 L 113.9 366.2" fill="none" stroke="#9c88cf" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 117.0 373.0 L 120.4 366.3" fill="none" stroke="#9c88cf" stroke-width="1.8" stroke-linecap="round" />
+<path d="M 317.0 373.0 Q 317.2 355.7, 317.0 338.0" fill="none" stroke="#9c88cf" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="6 5" />
+        <path d="M 317.0 338.0 L 320.3 344.7" fill="none" stroke="#9c88cf" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 317.0 338.0 L 313.8 344.8" fill="none" stroke="#9c88cf" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 317.0 373.0 L 313.8 366.2" fill="none" stroke="#9c88cf" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 317.0 373.0 L 320.3 366.3" fill="none" stroke="#9c88cf" stroke-width="1.8" stroke-linecap="round" />
+<path d="M 547.0 373.0 Q 547.1 356.1, 547.0 338.0" fill="none" stroke="#9c88cf" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="6 5" />
+        <path d="M 547.0 338.0 L 550.3 344.7" fill="none" stroke="#9c88cf" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 547.0 338.0 L 543.8 344.8" fill="none" stroke="#9c88cf" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 547.0 373.0 L 543.8 366.2" fill="none" stroke="#9c88cf" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 547.0 373.0 L 550.3 366.3" fill="none" stroke="#9c88cf" stroke-width="1.8" stroke-linecap="round" />
+<path d="M 807.0 373.0 Q 806.6 355.0, 807.0 338.0" fill="none" stroke="#9c88cf" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="6 5" />
+        <path d="M 807.0 338.0 L 810.1 344.8" fill="none" stroke="#9c88cf" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 807.0 338.0 L 803.6 344.7" fill="none" stroke="#9c88cf" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 807.0 373.0 L 803.6 366.3" fill="none" stroke="#9c88cf" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 807.0 373.0 L 810.1 366.2" fill="none" stroke="#9c88cf" stroke-width="1.8" stroke-linecap="round" />
+  </g>
+
+  <!-- Clean Return Loop Arrows -->
+      <g>
+        <path d="M 593.0 249.0 L 616.0 249.0 Q 626.0 249.0, 626.0 239.0 L 626.0 161.0 Q 626.0 151.0, 616.0 151.0 L 594.0 151.0" fill="none" stroke="#e5b562" stroke-width="1.8" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 594.0 151.0 L 601.5 146.8" fill="none" stroke="#e5b562" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 594.0 151.0 L 601.5 155.2" fill="none" stroke="#e5b562" stroke-width="1.8" stroke-linecap="round" />
+        <rect x="602.0" y="190.0" width="48.0" height="20" rx="10" fill="#523708" stroke="#e5b562" stroke-width="1.3" />
+        <text x="626.0" y="203.5" fill="#ffffff" font-size="9.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">repeat</text>
+      </g>
+      <g>
+        <path d="M 853.0 282.0 L 878.0 282.0 Q 888.0 282.0, 888.0 272.0 L 888.0 218.0 Q 888.0 208.0, 878.0 208.0 L 854.0 208.0" fill="none" stroke="#eb8467" stroke-width="1.8" stroke-dasharray="5 4" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M 854.0 208.0 L 861.5 203.8" fill="none" stroke="#eb8467" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M 854.0 208.0 L 861.5 212.2" fill="none" stroke="#eb8467" stroke-width="1.8" stroke-linecap="round" />
+        <rect x="857.0" y="235.0" width="62.0" height="20" rx="10" fill="#572115" stroke="#eb8467" stroke-width="1.3" />
+        <text x="888.0" y="248.5" fill="#ffffff" font-size="9.5" font-weight="700" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace">retry ≤ 2</text>
+      </g>
+
+  <!-- Plus connector between Harbor & Verifiers -->
+  <text x="1037" y="206" fill="#56c4b0" font-size="18" font-weight="700" text-anchor="middle" font-family="'Virgil', 'Chalkboard SE', 'Segoe Print', 'Bradley Hand', -apple-system, BlinkMacSystemFont, sans-serif">+</text>
 </svg>

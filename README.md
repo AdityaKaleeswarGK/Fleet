@@ -30,13 +30,15 @@ Fleet mines historical commits directly from Git history, builds date-pinned dep
 
 ![Fleet Architecture](assets/architecture.svg)
 
-`fleet` runs five resumable sequential stages (or one unified command, `fleet run`) under `.fleet/<OWNER>--<REPO>/`:
+`fleet run` executes five resumable stages under `.fleet/<OWNER>--<REPO>/`:
 
-1. **Stage 1 — Commit-First Static Filter (`fleet filter`):** Walks mainline history (`--first-parent`), reconstructs true `base_sha` (`parents[0]`) and `fixed_sha`, classifies every changed file (`SOURCE`, `TEST`, `DOCS`, `CONFIG`), and screens Python source edits via `ast.parse` to drop comment-, docstring-, formatting-, and version-bump-only changes without executing repository code. Retains both test-bearing and source-only fixes (no 400-line cap).
-2. **Stage 2 — Dependency Eras & Deterministic Setup (`fleet eras`, `setup.py`):** Groups commits with identical dependency declarations into **dependency eras** (one Docker image per era) with date-pinned resolution (`UV_EXCLUDE_NEWER` / `PIP_UPLOADED_PRIOR_TO`). Resolves Python `3.7–3.15` via a **4-tier deterministic ladder** (explicit pins → `tox` → GitHub Actions CI → PyPI classifiers / `requires-python` / Poetry bounded by commit date), auto-builds `uv`/`pip` recipes with `SETUPTOOLS_SCM_PRETEND_VERSION=0.0.0`, uninstalls the target package from `site-packages` to prevent leakage, and caches proven recipes in `RecipeMemory` (with optional bounded setup-agent repair).
-3. **Stage 3 — Sandboxed Validation & Judge (`fleet validate`):** Runs paired `before` and `after` pytest containers (network-disabled, read-only, preferring gVisor `runsc` when available). Supports cross-era PRs (`before` in `base_era`, `after` in `fixed_era`, tagged `environment_changed: true`), customizable two-stage repeats (`--screen-repeats 1 --survivor-repeats 2`), `missing_interface_f2p` feature promotion, `setuptools_scm`/`hatch-vcs` `write_to` stubs, sibling P2P guards for new-only test files, and optional `--base-run` / `--hunk-probes`.
-4. **Stage 4 — Triage, Reviewer Agent & `check_verdict()` Gate (`fleet review`):** Deterministic `triage()` drops zero-F2P and broken-regression commits before any LLM call. The OpenRouter reviewer agent (`BudgetTracker`-capped) inspects packets + read-only Git tools and submits structured verdicts checked by `check_verdict()` (blocking leaked test names, test/source filenames, quoted fix lines, edit/diff language, and unverified interface names; up to 2 automatic retries). Supports `$0` offline review via `--dump-review-packets` / `--import-verdicts`.
-5. **Stage 5 — Dual Emission (`fleet emit`):** Emits **Harbor v1.4** task folders (`task.toml` validated via `tomllib`, `instruction.md`, `environment/Dockerfile` with offline editable `base_sha` install + `.git`-free `repo.tar.gz`, `solution/patch.diff` + `solve.sh`, `tests/overlay/` + `test.patch` + `test.sh` writing `/logs/verifier/reward.{txt,json}`) alongside dataset-root `manifest.json` and **Prime Intellect `verifiers`** (`verifiers_env.py` with `FleetHarborTaskset` and customizable `load_environment(rubric=...)`).
+| Stage | Command | What happens |
+|---|---|---|
+| **01 · Filter** | `fleet filter` | Walks mainline Git history, classifies changed files, and drops doc-, comment-, and formatting-only commits without executing repository code. |
+| **02 · Setup** | `fleet eras` | Groups commits with identical dependencies into eras, resolves the Python version (`3.7–3.15`), and builds one date-pinned container image per era. |
+| **03 · Sandbox** | `fleet validate` | Runs paired `before` and `after` tests inside network-disabled containers (Docker / gVisor), handling cross-era changes and repeating survivors to filter out flaky tests. |
+| **04 · Review** | `fleet review` | Drops non-detecting commits deterministically, then uses a budget-capped reviewer agent (or `$0` offline mode) to classify the change, draft a problem statement, and enforce leak checks. |
+| **05 · Emit** | `fleet emit` | Packages accepted tasks into self-contained Harbor v1.4 folders and a Prime Intellect `verifiers` entrypoint ready for evaluation or RL training. |
 
 ---
 
