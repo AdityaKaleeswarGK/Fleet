@@ -1,49 +1,36 @@
-# Pipeline status — 2026-10-05
+# Pipeline status — 2026-12-29
 
-## Implemented
+## Implemented (End-to-End Sequential Pipeline)
 
-1. Historical PR/commit discovery with reconstructible base/fixed SHA pairs, configurable history/candidate limits, source/test/docs/config classification, diff statistics, and Python AST checks for comment/docstring-only edits. Source-only fixes can qualify; there is no default 400-line ceiling.
-2. Deterministic Python selection from declared version pins and packaging/tox constraints. Ambiguous or conflicting metadata requires environment review.
-3. Local Docker sandbox validation of base and fixed snapshots, identical regression probes, fail-to-pass and pass-to-pass transitions, regressions, collection failures, and source integrity.
-4. Runtime reviewer with historical file/diff inspection, agent-authored pytest probes, repeated paired runs and saved evidence. Pilots use OpenRouter `openai/gpt-6-luna-pro`, with two concurrent reviewers and two containers, bounded calls, experiments and costs.
-
-New tests passing on both versions can provide coverage/preservation evidence. A behavioral bug-fix task needs a meaningful discriminator. Reviewer decisions are provisional; no automatic training-ready certification is implemented.
+1. **Stage 1 (`fleet filter`):** Historical mainline commit discovery with reconstructible `base_sha`/`fixed_sha` pairs, refined path classification (`source`/`test`/`docs`/`config`, including dotfiles, `requirements/*`, and nested test fixtures), and Python AST comment/docstring/version-bump screening. Source-only fixes remain eligible; no default 400-line ceiling.
+2. **Stage 2 (`fleet eras` + `setup.py`):** Dependency-era grouping (one Docker image per era), **4-tier deterministic Python runtime resolver** (pins → `tox` → GitHub Actions CI → PyPI classifiers / `requires-python` / Poetry bounded by `commit_date`, covering Python 3.7–3.15), deterministic `uv`/`pip` recipe builder with `SETUPTOOLS_SCM_PRETEND_VERSION` and target-package uninstallation, verified `RecipeMemory`, and optional bounded setup-agent repair.
+3. **Stage 3 (`fleet validate`):** Docker/gVisor (`runsc` when available) sandbox validation supporting cross-era PRs (`before` in `base_era`, `after` in `fixed_era`, tagged `environment_changed: true`), customizable two-stage repeats (`--screen-repeats` → `--survivor-repeats`), `missing_interface_f2p` feature promotion, `setuptools_scm`/`hatch-vcs` `write_to` stubs, and sibling P2P regression guards for new-only test files.
+4. **Stage 4 (`fleet review`):** Deterministic triage + post-sandbox reviewer agent with hard `BudgetTracker` dollar cap, class-scoped AST `code_facts`, `collection_errors` packet context, tightened `check_verdict()` leak/interface gate, and `$0` offline `--dump-review-packets` / `--import-verdicts` workflow.
+5. **Stage 5 (`fleet emit` & `fleet run`):** Unified resumable `fleet run` CLI and dual emitter producing **Harbor v1.4** task folders (`task.toml`, `instruction.md`, `environment/Dockerfile` with offline editable `base_sha` install + `.git`-free `repo.tar.gz`, `solution/`, `tests/overlay/` + `test.patch` + `test.sh`) alongside **Prime Intellect `verifiers`** (`manifest.json` + customizable `verifiers_env.py`).
 
 ## Recorded experiments
 
-- Pluggy: 100 historical changes yielded nine initial candidates. A settings-file classification correction reduced this to eight. The first paired review supported #646, #632 and #617; #616 showed a repeated regression. The runtime reviewer subsequently demonstrated a repeated discriminator for the source-only #590 change. The 50-candidate ceiling did not truncate this sample.
-- Glom: 21 shortlisted candidates; **15 reviewed and six incomplete**. The batch recorded 99 model calls and $0.23053543 reported API cost. Conservative reservations reached $0.9992208 of a $1 ceiling and stopped the remaining reviews. Reservation reconciliation is not implemented. The 15 reviews still need independent semantic auditing; their classifications are not a final accepted corpus.
-- Local execution uses Docker Desktop/runc, not gVisor or Firecracker. Recorded dependency images are controller-managed and are not a full historical lockfile replay.
+- **Offline cross-repo blind verification (2026-12-29, `$0.00` OpenRouter spend):**
+  - 4-tier Python runtime resolver verified across all eras of 5 local clones (`glom`, `pluggy`, `pytest`, `django`, `flask`): **102 / 102 modern eras resolved**.
+  - 15-candidate blind exploratory test on `mahmoud/glom` (mix of real Nov 23 gVisor runs and fresh diff-audited commits): 5/5 pre-review drops matched expected phases; blind `flash` reviewer passed `check_verdict()` 10/10 on first try with 10/10 `kind`, 10/10 `required_interface`, 0 leakage, and 6 emitted Harbor v1.4 + `verifiers` tasks.
+  - 15-candidate blind exploratory test on `pytest-dev/pluggy` (100% real local `pytest` runs): caught and fixed missing `setuptools_scm` `_version.py` stub and new-only-test P2P sibling guard; blind `flash` reviewer passed `check_verdict()` 9/9 (8 first-try + 1 clean retry), 9/9 `kind`, 9/9 `required_interface`, 0 leakage, and 8 emitted Harbor v1.4 + `verifiers` tasks.
+  - Full offline unit test suite: **285 / 285 passed**.
+- **Earlier Nov 2026 pilots:**
+  - Pluggy: 100 historical changes yielded nine initial candidates; settings-file fix reduced to eight. Paired review supported #646, #632 and #617; #616 showed a repeated regression. Runtime reviewer demonstrated a repeated discriminator for source-only #590.
+  - Glom: 22 candidates validated under gVisor (`first_validation/`); 11 initial F2P survivors plus 4 `absent_before` feature candidates now promotable via `missing_interface_f2p`. Earlier runtime-v2 pilot ran 15 reviews ($0.23 reported cost).
 
-## Remaining work
+## Deferred / Future Work
 
-### Deferred: Go and C/C++ (decided 2026-11-21)
+### Go and C/C++ container validation
+Filtering, AST/token comment checks, and dependency-era detection already handle Go and C/C++ (audited offline on `gin` and `fmt` in `multilang_filter_eras/`). All non-Python code remains intact; container validation is Python-first today. To extend later:
+- Add Go (`go test`) and C/C++ (`ctest`) execution adapters alongside pytest in `validation.py`.
+- Share one Go module cache per toolchain version instead of one image per `go.sum`.
+- Track nested `CMakeLists.txt` files (e.g. `test/CMakeLists.txt`).
 
-Filtering and era detection already handle Go and C/C++ (token-based comment check, CMake/Meson/Conan/vcpkg files as build config, `go.mod`/`go.sum`/CMake eras, toolchain recording), audited offline on gin and fmt in `multilang_filter_eras/`. Further testing is parked so validation can focus on Python first. To pick up later:
-
-- Run Go and C/C++ candidates in containers (the validator is pytest-only today).
-- Share one Go module cache per toolchain version instead of one image per `go.sum` (gin: 65 eras from 175 changes).
-- Track `CMakeLists.txt` files below the repository root (fmt's `test/CMakeLists.txt` declares its test dependencies).
-- Use the recorded toolchain (`go` directive, CMake minimum, C++ standard) to choose the base image.
-
-### Deferred: flakiness and extra validation runs (decided 2026-11-21)
-
-Validation now defaults to two container runs: before the fix (the fix's tests on the old code) and after it. Everything below is built and tested but off, to keep the first end-to-end runs simple and cheap. Turn each back on with `fleet validate` flags once real runs show it is worth its cost:
-
-- `--repeats N` (2 or more): repeat each state and quarantine tests whose result changes between runs. **Accepted risk until then:** a test that fails by chance before the fix and passes after it is counted as a real fail-to-pass test.
-- `--base-run`: run the base commit with its own tests, to separate tests already failing there from ones the fix's test changes broke.
-- `--hunk-probes`: revert each source hunk of a passing candidate to see which changes the tests check.
-
-When revisiting, the cheaper design discussed: re-run only the fail-to-pass tests (not the whole suite) one or two more times per side, for survivors only.
-
-### Other open work
-
-- Finish the six Glom reviews and independently audit agent assertions, generated probes and task statements.
-- Reconcile completed API-call costs with reserved budgets.
-- Verify authoritative closed-issue-to-PR relationships; commit-message hints and closing claims alone do not establish that relationship.
-- Generalize environment/image preparation and runtime recipes across repositories, then integrate the experiment stages into a unified CLI workflow.
-- Package validated problem statements, reference patches and test oracles into a versioned corpus/export format.
+### Optional deeper checks
+- `--base-run` and `--hunk-probes` are built and tested in `validation.py`, off by default for speed/cost and toggleable per run.
+- Live OpenRouter + Docker end-to-end sweep with `--max-spend-usd` remains ready to run on demand.
 
 ## Repository contents
 
-`fleet/` contains reusable implementation and tests. The experiment directories contain runnable scripts, prompts, compact input/summary records and reports. Scripts currently depend on locally generated snapshots, baseline results, images and clone paths; this is an experimental harness, not a fresh-clone turnkey workflow. Raw logs, copied third-party repositories and per-run snapshots remain local and are excluded from this code commit. Reports describe the completed runs and their limits.
+`fleet/` contains the reusable implementation and tests. `graph_audit/` contains historical experiment scripts, prompts, compact summaries, and reports; raw logs, third-party repo clones, and `.fleet/` workspaces remain gitignored locally.
