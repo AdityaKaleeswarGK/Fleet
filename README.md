@@ -2,6 +2,30 @@
 
 An evidence-first repository-to-task pipeline: point `fleet` at a real Git repository and get back container-verified coding tasks emitted for **Harbor v1.4** and **Prime Intellect `verifiers`** (`prime-rl` / `vf-eval`), with acceptance decided by measured container runs and deterministic audit checks rather than model opinion alone.
 
+## Layout
+
+```text
+.
+├── README.md
+├── GRAPH.md                  # symbol graph overview
+├── pyproject.toml
+├── viewer.html               # 3D force-graph viewer for `fleet scan`
+├── assets/architecture.svg   # pipeline diagram
+├── examples/
+├── src/fleet/
+│   ├── commands.py           # CLI (`run`, `filter`, `eras`, `validate`, `review`, `emit`, `scan`, `mine`)
+│   ├── pipeline_runner.py    # resumable sequential orchestrator
+│   ├── setup.py              # deterministic Python recipe builder, RecipeMemory, optional repair
+│   ├── validation.py         # Docker/gVisor runner, judge, cross-era & survivor repeats
+│   ├── review.py             # triage, packet builder, review agent loop, check_verdict gate
+│   ├── agent.py              # OpenRouter client + BudgetTracker ceiling
+│   ├── runtime_review.py     # runtime-capable probe investigator (source-only commits)
+│   ├── history/              # filter, patch/content AST screening, eras, 4-tier python_runtime
+│   ├── emitter/              # Harbor v1.4 (`harbor.py`) + Prime Intellect (`verifiers.py`)
+│   └── graph/                # Tree-sitter / AST symbol graph + import bindings
+└── tests/                    # unit & integration tests
+```
+
 ## Architecture
 
 ![Fleet Architecture](assets/architecture.svg)
@@ -72,33 +96,3 @@ Open [viewer.html](viewer.html) in a browser and drop `repo_graph.json` to inspe
 
 - **Python:** Complete end-to-end pipeline (Stages 1–5).
 - **Other languages (Go, C/C++, Rust, JS/TS, Java):** Symbol graph (`fleet scan`), static path/comment screening, and Go/C/C++ dependency-era infrastructure are preserved under `src/fleet/` for future container-validator expansion.
-
-## Tests
-
-```bash
-pytest tests
-```
-
-## Layout
-
-```text
-.
-├── README.md
-├── GRAPH.md                  # symbol graph overview
-├── pyproject.toml
-├── viewer.html               # 3D force-graph viewer for `fleet scan`
-├── assets/architecture.svg   # pipeline diagram
-├── examples/
-├── src/fleet/
-│   ├── commands.py           # CLI (`run`, `filter`, `eras`, `validate`, `review`, `emit`, `scan`, `mine`)
-│   ├── pipeline_runner.py    # resumable sequential orchestrator
-│   ├── setup.py              # deterministic Python recipe builder, RecipeMemory, optional repair
-│   ├── validation.py         # Docker/gVisor runner, judge, cross-era & survivor repeats
-│   ├── review.py             # triage, packet builder, review agent loop, check_verdict gate
-│   ├── agent.py              # OpenRouter client + BudgetTracker ceiling
-│   ├── runtime_review.py     # runtime-capable probe investigator (source-only commits)
-│   ├── history/              # filter, patch/content AST screening, eras, 4-tier python_runtime
-│   ├── emitter/              # Harbor v1.4 (`harbor.py`) + Prime Intellect (`verifiers.py`)
-│   └── graph/                # Tree-sitter / AST symbol graph + import bindings
-└── tests/                    # unit & integration tests
-```
