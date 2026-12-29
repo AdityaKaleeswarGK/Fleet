@@ -1,4 +1,4 @@
-# Fleet (`Stress_stack`)
+# Fleet 
 
 An evidence-first repository-to-task pipeline: point `fleet` at a real Git repository and get back container-verified coding tasks emitted for **Harbor v1.4** and **Prime Intellect `verifiers`** (`prime-rl` / `vf-eval`), with acceptance decided by measured container runs and deterministic audit checks rather than model opinion alone.
 
