@@ -1,6 +1,6 @@
 # Fleet
 
-Fleet mines historical commits directly from Git history, builds date-pinned dependency environments, verifies that each commit fixes real failing tests inside isolated containers, and generates leak-checked problem statements. Each accepted task exports with a reproducible Dockerfile, reference patch, hidden test suite, and ready-to-use adapters for [Harbor](https://github.com/harbor-framework/harbor) and [Prime Intellect `verifiers`](https://github.com/PrimeIntellect-ai/verifiers).
+Fleet mines historical commits directly from Git history, builds date-pinned dependency environments, verifies that each commit fixes failing tests inside isolated containers, and generates leak-checked problem statements. Each accepted task exports with a reproducible Dockerfile, reference patch, hidden test suite, and ready-to-use adapters for [Harbor](https://github.com/harbor-framework/harbor) and [Prime Intellect `verifiers`](https://github.com/PrimeIntellect-ai/verifiers).
 
 ## Layout
 
